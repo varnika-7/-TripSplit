@@ -6,12 +6,6 @@ A group travel companion that brings expense sharing, travel planning and trip m
 
 TripSplit takes the awkwardness out of managing group expenses, so you can spend less time calculating who owes whom and more time enjoying the journey.
 
-![React](https://img.shields.io/badge/React-61DAFB?logo=react&logoColor=black)
-![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
-![Supabase](https://img.shields.io/badge/Supabase-3FCF8E?logo=supabase&logoColor=white)
-![Vite](https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?logo=tailwindcss&logoColor=white)
-
 ---
 
 ## The Problem
@@ -28,25 +22,25 @@ TripSplit brings these experiences together through a single collaborative trave
 
 ## What Makes TripSplit Different?
 
-### 🎞️ Trip Wrapped
+### Trip Wrapped
 
 Turn your journey into a visual recap. Explore trip spending statistics, memorable financial milestones and personalized insights. Export your recap as an image to keep or share.
 
-### 👥 Participation-Based Splitting
+### Participation-Based Splitting
 
 Not everyone ordered the same food or joined the same activity?
 
 Simply select the members who participated in an expense. TripSplit calculates their individual shares while excluding everyone else.
 
-### 💸 Smart Settlements
+### Smart Settlements
 
 Skip unnecessary back-and-forth payments. TripSplit simplifies group debts using net balances and generates straightforward settlement instructions.
 
-### 📊 Personal Spending Insights
+### Personal Spending Insights
 
 Understand where your money went through personalized spending charts. See the difference between what you paid upfront and what you actually spent.
 
-### 📶 Offline Expense Logging
+### Offline Expense Logging
 
 No internet? Keep recording expenses.
 
