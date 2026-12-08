@@ -1,33 +1,212 @@
 # TripSplit
 
-TripSplit is a group travel journal and expense ledger built with React, TypeScript, Vite, Tailwind, Supabase, Recharts, and Leaflet. The Rajasthan demo is available from the cover page without an account. Demo changes are local to that session.
+### Travel together. Split smarter. Remember everything.
 
-## Local setup
+A group travel companion that brings expense sharing, travel planning and trip memories together in one place.
 
-1. Create a Supabase project. Run the files in `supabase/migrations/` in numerical order in its SQL Editor. For an existing TripSplit database, apply the pending migrations in order. Apply migrations through 005 before deploying Trip Management.
-2. Copy `.env.example` to `.env.local` and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` to your project URL and publishable key. Keep the service-role key out of the frontend.
-3. In Supabase Auth, enable the email provider and add `http://localhost:5173/**` to Redirect URLs for local development.
-4. Run `npm ci`, then `npm run dev`. Use `npm run lint` to check types and `npm run build` to create `dist/`.
+TripSplit takes the awkwardness out of managing group expenses, so you can spend less time calculating who owes whom and more time enjoying the journey.
 
-## How sharing and settlement work
+![React](https://img.shields.io/badge/React-61DAFB?logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-3FCF8E?logo=supabase&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?logo=tailwindcss&logoColor=white)
 
-- Create a trip and share its link or pass code. Members can view the itinerary, ledger, balances, and settlement. Active members can edit open trips. Admins manage travellers, trip settings, and closure.
-- A receipt records its payer, occurrence date, and selected participants. A participant who joined later or had already left is excluded by default. An admin can explicitly include them for expenses such as pre-booked costs.
-- Equal splits allocate leftover minor units in participant ID order. Exact splits must sum to the receipt total. The database stores the accepted shares so changes to the group do not silently rewrite balances.
-- Each balance is the amount paid minus the share consumed. The settlement matches debtors and creditors directly using their net balances, which removes circular debts.
-- Shared writes are transactional. Route and expense versions reject stale edits. Supabase sends updates to trip members. The itinerary map is optional and displays stops with coordinates.
+---
 
-## Deploy
+## The Problem
 
-1. Apply missing Supabase migrations in ascending order through 005. Confirm that the `supabase_realtime` publication includes `trips` and `trip_members`.
-2. In **Authentication ? URL Configuration**, set Site URL to `https://YOUR-HOST/`. Add `https://YOUR-HOST/\?join=*` to Redirect URLs for email confirmation from invite links. Use the same entries for each preview host you intend to test. Enable email confirmations and set up [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) for sign-ups outside your Supabase project team.
-3. In Vercel, import the repository with the Vite preset and project root as Root Directory. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` for Production, plus Preview if used. Use the publishable key. The build command is `npm run build` and the output directory is `dist`.
-4. When ready, select **Deploy**. Open the HTTPS URL and verify email confirmation from an invite, a two-account expense and settlement flow, and offline receipt sync after reopening the installed app.
+Group trips are exciting. Managing their expenses isn't.
 
-The cover page includes the public Rajasthan demo.
+- Not everyone participates in every activity.
+- Different people pay for different things.
+- Calculating individual expenses becomes complicated.
+- Poor internet connectivity makes tracking expenses difficult.
+- Trip memories and financial records end up scattered across different applications.
 
-## Recaps, payments, and offline use
+TripSplit brings these experiences together through a single collaborative travel journal.
 
-Journey Summary includes personal spending charts, Trip Wrapped with PNG export, and settlement history. Mark as Paid records an existing transfer in the ledger. The payer or an active Trip Admin can record it.
+## What Makes TripSplit Different?
 
-Open the deployed app and load your trips while connected to prepare the offline cache. On HTTPS or localhost, the production service worker caches the app shell. A locally available Supabase session is required to access cached trips. New receipts are saved to IndexedDB and upload while the app is open and connected. Rejected receipts stay in the queue for review. Signing out clears cached trip snapshots and retains pending receipts for the same account. Edits to synced receipts and settlement recording require connectivity.
+### 🎞️ Trip Wrapped
+
+Turn your journey into a visual recap. Explore trip spending statistics, memorable financial milestones and personalized insights. Export your recap as an image to keep or share.
+
+### 👥 Participation-Based Splitting
+
+Not everyone ordered the same food or joined the same activity?
+
+Simply select the members who participated in an expense. TripSplit calculates their individual shares while excluding everyone else.
+
+### 💸 Smart Settlements
+
+Skip unnecessary back-and-forth payments. TripSplit simplifies group debts using net balances and generates straightforward settlement instructions.
+
+### 📊 Personal Spending Insights
+
+Understand where your money went through personalized spending charts. See the difference between what you paid upfront and what you actually spent.
+
+### 📶 Offline Expense Logging
+
+No internet? Keep recording expenses.
+
+New receipts are saved locally and synchronized when connectivity returns, making TripSplit useful even in destinations with unreliable network coverage.
+
+---
+
+## Core Features
+
+| Feature | Description |
+|---|---|
+| Digital Travel Passes | Create and organize your trips |
+| Collaborative Trips | Invite friends through links or pass codes |
+| Shared Expense Ledger | Record and manage group expenses |
+| Flexible Splitting | Equal and exact-amount expense splitting |
+| Smart Settlements | Simplified payment instructions and settlement history |
+| Journey Summary | Personal spending insights and Trip Wrapped |
+| Travel Itinerary | Organize destinations and transport segments |
+| Interactive Maps | Visualize trip stops |
+| Trip Management | Manage members, edit, archive and delete trips |
+| Offline Support | Record expenses without continuous internet access |
+| Secure Authentication | Supabase-powered user accounts |
+| Responsive Interface | Access trips across desktop and mobile devices |
+
+## Design Philosophy
+
+TripSplit combines the aesthetic of a **travel journal with vintage boarding passes**.
+
+Instead of a conventional financial dashboard, the interface draws inspiration from travel documents, paper textures, editorial typography and personal journey archives.
+
+Every trip is designed to feel like a journey worth remembering, not just another spreadsheet.
+
+## Try the Demo
+
+Explore the built-in Rajasthan trip demo directly from the cover page.
+
+No account is required to experience the demo. Changes made in demo mode remain local to the session.
+
+---
+
+## How It Works
+
+1. **Create a trip** — Set your destination, dates and currency.
+2. **Invite your friends** — Share a travel pass code or invitation link.
+3. **Record expenses** — Select the payer and participating members.
+4. **Track spending** — Explore shared balances and individual insights.
+5. **Settle up** — Follow simplified payment instructions.
+6. **Relive the journey** — Explore your personalized Trip Wrapped.
+
+## Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | React, TypeScript |
+| Build Tool | Vite |
+| Styling | Tailwind CSS |
+| Backend | Supabase |
+| Database | PostgreSQL |
+| Authentication | Supabase Auth |
+| Data Visualization | Recharts |
+| Maps | Leaflet |
+| Offline Storage | IndexedDB |
+| Offline Application | Service Worker / PWA |
+| Deployment | Vercel |
+
+## Getting Started
+
+### Prerequisites
+
+- Node.js and npm
+- A Supabase account
+
+### Installation
+
+Clone the repository and navigate to the project directory.
+
+Install dependencies:
+
+`npm ci`
+
+Copy `.env.example` to `.env.local` and configure:
+
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_ANON_KEY`
+
+Use your Supabase project URL and publishable key. Never expose the service-role key in the frontend.
+
+### Database Setup
+
+Create a Supabase project and execute the SQL migrations located in `supabase/migrations/` in numerical order through migration 005.
+
+Enable email authentication and configure the appropriate redirect URLs.
+
+### Run Locally
+
+`npm run dev`
+
+Open the localhost URL displayed in the terminal.
+
+### Production Build
+
+`npm run lint`
+
+`npm run build`
+
+The production output is generated in the `dist/` directory.
+
+## Architecture
+
+The React frontend communicates with Supabase for authentication, shared trip data and database operations.
+
+PostgreSQL Row Level Security policies and database functions provide access controls and transactional operations. Realtime subscriptions keep supported trip data synchronized across members.
+
+IndexedDB stores pending offline receipts, while a service worker caches the application shell.
+
+## Expense Calculation
+
+TripSplit calculates each member's net balance using:
+
+**Net Balance = Amount Paid − Individual Expense Share**
+
+- Positive balance: money to receive.
+- Negative balance: money to pay.
+
+Accepted expense shares are stored in the database to preserve historical accuracy when trip membership changes.
+
+Equal splits distribute rounding differences deterministically, and exact splits must match the total expense amount.
+
+## Offline Usage
+
+Open your trips while connected to prepare them for offline access.
+
+Previously cached trips remain available with a locally available authenticated session. New receipts are stored on the device and synchronized when the application is open and internet connectivity returns.
+
+Failed synchronizations remain available for review.
+
+Editing synchronized receipts and recording settlements require internet connectivity.
+
+## Deployment
+
+TripSplit is configured for deployment on Vercel.
+
+1. Apply all pending Supabase migrations through 005.
+2. Verify database permissions, RLS policies and Realtime configuration.
+3. Import the GitHub repository into Vercel.
+4. Select the Vite framework preset.
+5. Configure the Supabase environment variables.
+6. Set the build command to `npm run build`.
+7. Set the output directory to `dist`.
+8. Deploy and configure the live website URL in Supabase Authentication.
+9. Enable email confirmations and configure custom SMTP for public registrations.
+
+Verify multi-user collaboration, invitation links, settlement calculations and offline synchronization before public release.
+
+---
+
+## Built With a Purpose
+
+TripSplit is designed to make group travel more organized, transparent and memorable.
+
+Because the best part of travelling together should be the journey — not figuring out who owes whom.
+
+**Plan together. Travel together. TripSplit.**
