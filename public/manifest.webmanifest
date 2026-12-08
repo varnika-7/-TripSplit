@@ -1,0 +1,18 @@
+{
+  "name": "TripSplit Travel Journal",
+  "short_name": "TripSplit",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#343F2E",
+  "background_color": "#F5F0E6",
+  "icons": [
+    {
+      "src": "/trip-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
