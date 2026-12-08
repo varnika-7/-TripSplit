@@ -1,5 +1,10 @@
 # TripSplit
 
+## Live Demo
+
+https://trip-split-navy.vercel.app/
+
+Try the Rajasthan demo — no account required.
 ### Travel together. Split smarter. Remember everything.
 
 A group travel companion that brings expense sharing, travel planning and trip memories together in one place.
