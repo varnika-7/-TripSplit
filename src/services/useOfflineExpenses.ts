@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { listPending, removePending, savePending, type PendingExpense } from './offlineStore';
 import { saveTripExpense } from './tripService';
 import { getInitialSession } from './authService';
 import { syncPendingExpenses } from './syncExpenses';
+
+const RETRY_INTERVAL_MS = 30_000;
 
 export function useOfflineExpenses(userId: string | undefined, refresh: () => Promise<void>) {
   const [online, setOnline] = useState(navigator.onLine);
@@ -10,10 +12,13 @@ export function useOfflineExpenses(userId: string | undefined, refresh: () => Pr
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState('');
   const activeUser = useRef(userId);
-  activeUser.current = userId;
   const running = useRef(false);
   const dirty = useRef(false);
   const latestSync = useRef<() => Promise<void>>();
+  useLayoutEffect(() => {
+    activeUser.current = userId;
+    return () => { activeUser.current = undefined; };
+  }, [userId]);
 
   const load = useCallback(async () => {
     if (!userId) return;
@@ -65,13 +70,13 @@ export function useOfflineExpenses(userId: string | undefined, refresh: () => Pr
       if (dirty.current && activeUser.current !== userId) void latestSync.current?.();
     }
   }, [userId, refresh, load]);
-  latestSync.current = sync;
+  useLayoutEffect(() => { latestSync.current = sync; }, [sync]);
 
   useEffect(() => {
     const update = () => { setOnline(navigator.onLine); if (navigator.onLine) void sync(); };
     void load();
     update();
-    const timer = window.setInterval(() => { if (navigator.onLine) void sync(); }, 30_000);
+    const timer = window.setInterval(() => { if (navigator.onLine) void sync(); }, RETRY_INTERVAL_MS);
     window.addEventListener('online', update);
     window.addEventListener('offline', update);
     window.addEventListener('focus', update);
@@ -83,14 +88,14 @@ export function useOfflineExpenses(userId: string | undefined, refresh: () => Pr
     };
   }, [load, sync]);
 
-  const enqueue = async (draft: PendingExpense) => {
+  const enqueue = useCallback(async (draft: PendingExpense) => {
     if (draft.userId !== activeUser.current) throw new Error('Sign in to save this receipt.');
     await savePending(draft);
     await load();
     void sync();
-  };
+  }, [load, sync]);
 
-  const retry = async (draft: PendingExpense) => enqueue({ ...draft, error: undefined });
+  const retry = useCallback((draft: PendingExpense) => enqueue({ ...draft, error: undefined }), [enqueue]);
 
   return { online, pending: pending.filter((draft) => draft.userId === userId), syncing, error, enqueue, retry, sync };
 }

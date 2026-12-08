@@ -1,4 +1,5 @@
-import React from 'react';
+import type React from 'react';
+import { avatarColors } from '../../lib/contrast';
 import { AlertCircle, Loader2 } from 'lucide-react';
 import { cn } from '../../lib/cn';
 
@@ -86,7 +87,7 @@ export function TravelStamp({
         {label}
       </span>
       {sublabel && (
-        <span className="mt-1 font-mono text-[9px] leading-none opacity-80">
+        <span className="mt-1 font-mono text-[9px] leading-none">
           {sublabel}
         </span>
       )}
@@ -196,10 +197,11 @@ export function MemberAvatar({
   return (
     <div
       className={cn(
-        'flex shrink-0 items-center justify-center rounded-sm border border-paper font-mono font-semibold text-paper',
+        'flex shrink-0 items-center justify-center rounded-sm border border-paper font-mono font-semibold',
         sizes[size]
       )}
-      style={{ backgroundColor: color }}
+      aria-hidden="true"
+      style={avatarColors(color)}
     >
       {initials}
     </div>

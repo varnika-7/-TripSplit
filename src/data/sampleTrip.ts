@@ -5,7 +5,7 @@ import type { Trip } from '../types/trip';
  * All UI views read dynamically from the selected Trip object without
  * hardcoding destination names or member names in components.
  */
-export const SAMPLE_TRIPS: Trip[] = [
+export const SAMPLE_TRIPS: [Trip, ...Trip[]] = [
   {
     id: 'sample-rajasthan-2026',
     name: 'Rajasthan Heritage Circuit',

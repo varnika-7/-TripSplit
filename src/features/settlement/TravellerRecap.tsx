@@ -101,7 +101,7 @@ export function TravellerRecap({ trip, memberId, balances, spending }: {
       </div>
       <div className="flex flex-wrap items-center justify-between gap-4 bg-olive p-5 text-paper">
         <div>
-          <div className="font-mono text-xs uppercase tracking-widest text-sand">{panel === 'wrapped' ? 'Journey Wrapped' : 'Personal Travel Ledger'}</div>
+          <div className="font-mono text-xs uppercase tracking-widest text-sand-light">{panel === 'wrapped' ? 'Journey Wrapped' : 'Personal Travel Ledger'}</div>
           <h2 className="mt-1 break-words font-display text-2xl">{panel === 'wrapped' ? trip.name : traveller.name}</h2>
           {panel === 'wrapped' && <p className="mt-1 text-sm">{traveller.name} ? {trip.startDate} to {trip.endDate}</p>}
         </div>

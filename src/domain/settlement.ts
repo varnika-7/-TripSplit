@@ -1,8 +1,8 @@
 import type { MemberBalance, SettlementTransfer } from '../types/trip';
 
 /**
- * Greedy min-cash-flow debt simplification over integer minor-unit net balances.
- * Eliminates circular debts (A -> B -> C -> A) and minimises transfer count.
+ * Matches the largest outstanding debtor and creditor first. Transfers
+ * eliminate circular debts and clear at least one balance per iteration.
  */
 export function computeSimplifiedSettlement(
   balances: MemberBalance[]
@@ -21,24 +21,22 @@ export function computeSimplifiedSettlement(
   let i = 0;
   let j = 0;
 
-  while (i < debtors.length && j < creditors.length) {
-    const debtor = debtors[i];
-    const creditor = creditors[j];
+  let debtor = debtors[i];
+  let creditor = creditors[j];
+  while (debtor && creditor) {
     const transferAmount = Math.min(debtor.amount, creditor.amount);
 
-    if (transferAmount > 0) {
-      transfers.push({
-        fromMemberId: debtor.memberId,
-        toMemberId: creditor.memberId,
-        amountMinor: transferAmount,
-      });
-    }
+    transfers.push({
+      fromMemberId: debtor.memberId,
+      toMemberId: creditor.memberId,
+      amountMinor: transferAmount,
+    });
 
     debtor.amount -= transferAmount;
     creditor.amount -= transferAmount;
 
-    if (debtor.amount === 0) i++;
-    if (creditor.amount === 0) j++;
+    if (debtor.amount === 0) debtor = debtors[++i];
+    if (creditor.amount === 0) creditor = creditors[++j];
   }
 
   return transfers;

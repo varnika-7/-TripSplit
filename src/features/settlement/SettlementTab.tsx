@@ -1,3 +1,4 @@
+import { errorMessage } from '../../lib/errors';
 import { useMemo, useState } from 'react';
 import { TravellerRecap } from './TravellerRecap';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
@@ -61,7 +62,7 @@ export function SettlementTab({
       await onRecordPayment(pending.transfer, pending.id, pending.revision);
       setPending(null);
     } catch (err) {
-      setPaymentError((err as Error).message);
+      setPaymentError(errorMessage(err));
     } finally {
       setRecording(false);
     }
@@ -135,7 +136,7 @@ export function SettlementTab({
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-4 bg-olive px-6 py-4 text-paper">
           <div>
-            <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-sand">
+            <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-sand-light">
               Total Trip Expenditure
             </div>
             <div className="font-mono text-2xl font-semibold tabular-nums">
@@ -146,7 +147,7 @@ export function SettlementTab({
             <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-paper/70">
               Mean Per Traveller
             </div>
-            <div className="font-mono text-lg font-semibold tabular-nums text-sand">
+            <div className="font-mono text-lg font-semibold tabular-nums text-sand-light">
               {formatMinorCurrency(avgPerPersonMinor, trip.baseCurrency)}
             </div>
           </div>
@@ -257,7 +258,7 @@ export function SettlementTab({
                     {formatMinorCurrency(t.amountMinor, trip.baseCurrency)}
                   </span>
                   {canPay && (canManage || memberId === t.fromMemberId) && (
-                    <Button variant="outline" aria-label={"Mark payment from " + from.name + " to " + to.name + " as paid"} disabled={recording} onClick={() => {
+                    <Button variant="outline" aria-label={"Mark as Paid: " + from.name + " to " + to.name} disabled={recording} onClick={() => {
                       setPaymentError('');
                       setPending({ transfer: t, id: crypto.randomUUID(), revision: trip.ledgerRevision });
                     }}>Mark as Paid</Button>

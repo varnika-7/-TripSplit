@@ -32,7 +32,7 @@ async function transact<T>(
     const transaction = db.transaction(store, mode);
     const request = operation(transaction.objectStore(store));
     transaction.oncomplete = () => resolve(request.result);
-    transaction.onabort = () => reject(transaction.error ?? request.error ?? new Error('Offline storage failed.'));
+    transaction.onabort = () => reject(transaction.error ?? new Error('Offline storage failed.'));
   });
 }
 
@@ -44,7 +44,8 @@ export function cacheTrips(userId: string, trips: Trip[]) {
 }
 
 export async function cachedTrips(userId: string): Promise<Trip[]> {
-  return (await transact('trips', 'readonly', (store) => store.get(userId))) ?? [];
+  const trips = await transact<Trip[] | undefined>('trips', 'readonly', (store) => store.get(userId));
+  return Array.isArray(trips) ? trips : [];
 }
 
 export function clearTripCache(userId: string) {
@@ -52,7 +53,7 @@ export function clearTripCache(userId: string) {
 }
 
 export function listPending(userId: string): Promise<PendingExpense[]> {
-  return transact('expenses', 'readonly', (store) => store.index('byUser').getAll(userId));
+  return transact<PendingExpense[]>('expenses', 'readonly', (store) => store.index('byUser').getAll(userId));
 }
 
 export function savePending(draft: PendingExpense) {
@@ -65,10 +66,10 @@ export function removePending(id: string) {
 
 export function forgetCachedTrip(userId: string, tripId: string) {
   return transact('trips', 'readwrite', (store) => {
-    const request = store.get(userId);
+    const request: IDBRequest<Trip[] | undefined> = store.get(userId);
     request.onsuccess = () => {
-      const trips = request.result as Trip[] | undefined;
-      if (trips) store.put(trips.filter((trip) => trip.id !== tripId), userId);
+      const trips = request.result;
+      if (Array.isArray(trips)) store.put(trips.filter((trip) => trip.id !== tripId), userId);
     };
     return request;
   });

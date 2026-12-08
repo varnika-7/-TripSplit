@@ -135,7 +135,7 @@ export function OverviewTab({
         <section className="rounded-md border border-olive-deep bg-olive p-6 text-paper lg:col-span-7">
           <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-paper/15 pb-4">
             <div>
-              <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-sand">
+              <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-sand-light">
                 Travel Ledger
               </div>
               <h2 className="mt-1 font-display text-xl font-semibold text-paper">
@@ -175,7 +175,7 @@ export function OverviewTab({
                           {member.name}
                         </span>
                         {member.status === 'left' && (
-                          <span className="rounded-sm border border-paper/25 px-1.5 py-0.5 font-mono text-[10px] text-sand">
+                          <span className="rounded-sm border border-paper/25 px-1.5 py-0.5 font-mono text-[10px] text-sand-light">
                             Left
                           </span>
                         )}
@@ -191,7 +191,7 @@ export function OverviewTab({
                     <div
                       className={`font-mono text-sm font-semibold tabular-nums ${
                         isOwed
-                          ? 'text-sand'
+                          ? 'text-sand-light'
                           : owes
                           ? 'text-[#F09A7B]'
                           : 'text-paper/80'

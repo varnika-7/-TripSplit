@@ -204,7 +204,7 @@ export function LandingPage({
                     Sample Boarding Pass (Demo)
                   </span>
                 </div>
-                <span className="font-mono text-xs text-sand">
+                <span className="font-mono text-xs text-sand-light">
                   {featuredTrip.inviteCode}
                 </span>
               </div>
@@ -259,7 +259,7 @@ export function LandingPage({
                         {stop.name}
                       </span>
                       {idx < featuredTrip.stops.length - 1 && (
-                        <span className="text-sand">· ·</span>
+                        <span aria-hidden="true" className="text-muted">· ·</span>
                       )}
                     </div>
                   ))}

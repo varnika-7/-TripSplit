@@ -1,3 +1,4 @@
+import { errorMessage } from '../../lib/errors';
 import React from 'react';
 import type { Session } from '@supabase/supabase-js';
 import {
@@ -54,7 +55,7 @@ export function AuthScreens({
       await resendSignupConfirmation(email);
       setConfirmationMsg('Check your inbox for a new confirmation link.');
     } catch (err) {
-      setErrorMsg((err as Error).message);
+      setErrorMsg(errorMessage(err));
     } finally {
       setSubmitting(false);
     }
@@ -74,34 +75,17 @@ export function AuthScreens({
 
     setSubmitting(true);
     try {
-      if (mode === 'signup') {
-        const res = await signUpWithEmail({
-          fullName: name,
-          email,
-          password,
-        });
-        if (res.error) {
-          setErrorMsg(res.error);
-          return;
-        }
-        if (res.needsEmailConfirmation) {
-          setConfirmationMsg(
-            `Check ${email} for the confirmation link to finish creating your account.`
-          );
-          return;
-        }
-        if (res.session) {
-          onAuthSuccess(res.session);
-        }
-      } else {
-        const res = await signInWithEmail({ email, password });
-        if (res.error) {
-          setErrorMsg(res.error);
-          return;
-        }
-        if (res.session) {
-          onAuthSuccess(res.session);
-        }
+      const result = mode === 'signup' ? await signUpWithEmail({ fullName: name, email, password }) : await signInWithEmail({ email, password });
+      switch (result.status) {
+        case 'failed':
+          setErrorMsg(result.message);
+          break;
+        case 'needs-confirmation':
+          setConfirmationMsg('Check ' + email.trim() + ' for the confirmation link to finish creating your account.');
+          break;
+        case 'signed-in':
+          onAuthSuccess(result.session);
+          break;
       }
     } finally {
       setSubmitting(false);
@@ -125,7 +109,7 @@ export function AuthScreens({
         </div>
 
         <div className="space-y-5">
-          <CompassMotif className="h-8 w-8 text-sand" />
+          <CompassMotif className="h-8 w-8 text-sand-light" />
           <p className="font-display text-3xl font-semibold leading-tight text-paper">
             One shared ledger from first station to final settlement.
           </p>
@@ -136,7 +120,7 @@ export function AuthScreens({
         </div>
 
         <div className="rounded-sm border border-paper/20 bg-olive-deep p-4 text-xs text-paper/85">
-          <div className="font-mono text-[10px] uppercase tracking-wider text-sand">
+          <div className="font-mono text-[10px] uppercase tracking-wider text-sand-light">
             Isolated Demo Mode
           </div>
           <p className="mt-1 leading-relaxed">
@@ -145,7 +129,7 @@ export function AuthScreens({
           <button
             type="button"
             onClick={onEnterDemoMode}
-            className="mt-3 inline-flex items-center gap-1.5 font-medium text-sand hover:underline"
+            className="mt-3 inline-flex items-center gap-1.5 font-medium text-sand-light hover:underline"
           >
             Open Sample Archive (Demo)
             <ArrowRight className="h-3.5 w-3.5" />

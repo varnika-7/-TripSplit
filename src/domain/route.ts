@@ -20,13 +20,12 @@ export function normalizeRoute(
     existingLegs.map((leg) => [`${leg.fromStopId}->${leg.toStopId}`, leg])
   );
 
-  const legs: RouteLeg[] = [];
-  for (let i = 0; i < ordered.length - 1; i++) {
-    const from = ordered[i];
-    const to = ordered[i + 1];
+  const legs = ordered.flatMap((from, index) => {
+    const to = ordered[index + 1];
+    if (!to) return [];
     const key = `${from.id}->${to.id}`;
     const existing = legByPair.get(key);
-    legs.push(
+    return [
       existing ?? {
         id: `leg-${from.id}-${to.id}`,
         fromStopId: from.id,
@@ -34,9 +33,9 @@ export function normalizeRoute(
         mode: defaultMode,
         estimatedDuration: 'TBD',
         distanceLabel: 'Custom leg',
-      }
-    );
-  }
+      },
+    ];
+  });
 
   return { stops: ordered, legs };
 }
@@ -61,12 +60,13 @@ export function moveStop(
   direction: 'up' | 'down'
 ): { stops: RouteStop[]; legs: RouteLeg[] } {
   const idx = stops.findIndex((s) => s.id === stopId);
-  if (idx === -1) return { stops, legs };
+  const moved = stops[idx];
+  if (!moved) return { stops, legs };
   const target = direction === 'up' ? idx - 1 : idx + 1;
   if (target < 0 || target >= stops.length) return { stops, legs };
 
   const copy = [...stops];
-  const [moved] = copy.splice(idx, 1);
+  copy.splice(idx, 1);
   copy.splice(target, 0, moved);
   return normalizeRoute(copy, legs);
 }

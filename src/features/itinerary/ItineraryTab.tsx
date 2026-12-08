@@ -2,36 +2,18 @@ import React from 'react';
 import {
   ArrowDown,
   ArrowUp,
-  Bike,
-  Bus,
-  Car,
   Clock,
-  Footprints,
   MapPin,
   Pencil,
-  Plane,
   Plus,
   Trash2,
-  TrainFront,
-  X,
 } from 'lucide-react';
 import type { RouteLeg, RouteStop, TravelMode, Trip } from '../../types/trip';
-import { localDateTime } from '../../domain/dates';
-import { insertStopAt, moveStop, removeStopById } from '../../domain/route';
+import { errorMessage } from '../../lib/errors';
+import { MODE_OPTIONS } from './travelModes';
+import { StopEditor, type StopEditorTarget } from './StopEditor';
+import { moveStop, removeStopById } from '../../domain/route';
 import { Badge, Button, Card } from '../../components/ui/Primitives';
-
-const MODE_OPTIONS: {
-  value: TravelMode;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-}[] = [
-  { value: 'train', label: 'Train', icon: TrainFront },
-  { value: 'car_cab', label: 'Car / Cab', icon: Car },
-  { value: 'bus', label: 'Bus', icon: Bus },
-  { value: 'flight', label: 'Flight', icon: Plane },
-  { value: 'bike_two_wheeler', label: 'Bike / Two-Wheeler', icon: Bike },
-  { value: 'walking', label: 'Walking', icon: Footprints },
-];
 
 const RouteMapPanel = React.lazy(() => import('./RouteMapPanel'));
 
@@ -46,35 +28,20 @@ export function ItineraryTab({
   canChangeEndpoints?: boolean;
   onUpdateRoute: (stops: RouteStop[], legs: RouteLeg[], version: number | undefined) => Promise<void>;
 }) {
-  const stopNameField = React.useRef<HTMLInputElement>(null);
+  const [editor, setEditor] = React.useState<StopEditorTarget>();
   const formTrigger = React.useRef<HTMLElement>();
-  const [showAddForm, setShowAddForm] = React.useState(false);
-  const [insertAfterIndex, setInsertAfterIndex] = React.useState<number>(
-    Math.max(0, trip.stops.length - 2)
-  );
-  const [editingStopId, setEditingStopId] = React.useState<string | null>(null);
-
-  // Add/Edit stop fields
-  const editingEndpoint = trip.stops.some((stop) => stop.id === editingStopId && (stop.isOrigin || stop.isDestination));
-  const [stopName, setStopName] = React.useState('');
-  const [stopRegion, setStopRegion] = React.useState('');
-  const [arrivalAt, setArrivalAt] = React.useState(`${trip.startDate}T11:00`);
-  const [departureAt, setDepartureAt] = React.useState(`${trip.startDate}T16:00`);
-  const [durationLabel, setDurationLabel] = React.useState('4 Hours');
-  const [notes, setNotes] = React.useState('');
-  const [incomingMode, setIncomingMode] = React.useState<TravelMode>('car_cab');
-
-  const [latitude, setLatitude] = React.useState('');
-  const [longitude, setLongitude] = React.useState('');
+  const heading = React.useRef<HTMLHeadingElement>(null);
   const [error, setError] = React.useState('');
   const [saving, setSaving] = React.useState(false);
-  const [formVersion, setFormVersion] = React.useState(trip.routeVersion);
+  const legsByOrigin = React.useMemo(() => new Map(trip.legs.map((leg) => [leg.fromStopId, leg])), [trip.legs]);
 
-  React.useEffect(() => { if (showAddForm) stopNameField.current?.focus(); }, [showAddForm, editingStopId, insertAfterIndex]);
-  const closeForm = () => {
-    setShowAddForm(false);
-    formTrigger.current?.focus();
-  };
+  React.useEffect(() => {
+    if (editor || !formTrigger.current) return;
+    const trigger = formTrigger.current;
+    formTrigger.current = undefined;
+    if (trigger.isConnected && !trigger.matches(':disabled')) trigger.focus();
+    else heading.current?.focus();
+  }, [editor]);
 
   const saveRoute = async (stops: RouteStop[], legs: RouteLeg[], version = trip.routeVersion) => {
     if (saving || !canEdit) return false;
@@ -84,98 +51,20 @@ export function ItineraryTab({
       await onUpdateRoute(stops, legs, version);
       return true;
     } catch (err) {
-      setError((err as Error).message);
+      setError(errorMessage(err));
       return false;
     } finally {
       setSaving(false);
     }
   };
 
-  const openInsertForm = (afterIdx: number) => {
-    setEditingStopId(null);
-    setInsertAfterIndex(afterIdx);
-    setStopName('');
-    setFormVersion(trip.routeVersion);
-    setLatitude('');
-    setLongitude('');
-    setArrivalAt(localDateTime(trip.stops[afterIdx]?.departureAt ?? trip.startDate + 'T11:00'));
-    setDepartureAt(localDateTime(trip.stops[afterIdx]?.departureAt ?? trip.startDate + 'T16:00'));
-    setStopRegion('');
-    setDurationLabel('1 Night');
-    setNotes('');
-    if (!showAddForm && document.activeElement instanceof HTMLElement) formTrigger.current = document.activeElement;
-    setShowAddForm(true);
-  };
-
-  const openEditForm = (stop: RouteStop) => {
-    setEditingStopId(stop.id);
-    setStopName(stop.name);
-    setFormVersion(trip.routeVersion);
-    setLatitude(stop.lat || stop.lng ? String(stop.lat) : '');
-    setLongitude(stop.lat || stop.lng ? String(stop.lng) : '');
-    setStopRegion(stop.region);
-    setArrivalAt(localDateTime(stop.arrivalAt));
-    setDepartureAt(localDateTime(stop.departureAt));
-    setDurationLabel(stop.durationLabel);
-    setNotes(stop.notes);
-    if (!showAddForm && document.activeElement instanceof HTMLElement) formTrigger.current = document.activeElement;
-    setShowAddForm(true);
-  };
-
-  const handleSaveStop = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!stopName.trim() || !localDateTime(arrivalAt) || !localDateTime(departureAt) || departureAt < arrivalAt) {
-      setError('Enter a stop name and departure on or after arrival.');
-      return;
-    }
-    const lat = Number(latitude);
-    const lng = Number(longitude);
-    if (Boolean(latitude) !== Boolean(longitude) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
-      setError('Enter both coordinates, using latitude ?90 to 90 and longitude ?180 to 180.');
-      return;
-    }
-
-    if (editingStopId) {
-      const updatedStops = trip.stops.map((s) =>
-        s.id === editingStopId
-          ? {
-              ...s,
-              name: stopName.trim(),
-              region: stopRegion.trim() || s.region,
-              lat,
-              lng,
-              arrivalAt,
-              departureAt,
-              durationLabel: durationLabel.trim() || 'Stopover',
-              notes: notes.trim(),
-            }
-          : s
-      );
-      if (!await saveRoute(updatedStops, trip.legs, formVersion)) return;
-    } else {
-      const newStop: Omit<RouteStop, 'orderIndex'> = {
-        id: crypto.randomUUID(),
-        name: stopName.trim(),
-        region: stopRegion.trim() || 'Route Stop',
-        arrivalAt,
-        departureAt,
-        durationLabel: durationLabel.trim() || 'Stopover',
-        notes: notes.trim() || 'Added to itinerary.',
-        lat,
-        lng,
-      };
-      const { stops, legs } = insertStopAt(
-        trip.stops,
-        trip.legs,
-        newStop,
-        insertAfterIndex + 1,
-        incomingMode
-      );
-      if (!await saveRoute(stops, legs, formVersion)) return;
-    }
-    closeForm();
-    setEditingStopId(null);
-  };
+  function openEditor(target: StopEditorTarget) {
+    if (!editor && document.activeElement instanceof HTMLElement) formTrigger.current = document.activeElement;
+    setError('');
+    setEditor(target);
+  }
+  const openInsertForm = (afterIndex: number) => openEditor({ kind: 'insert', afterIndex, version: trip.routeVersion });
+  const openEditForm = (stop: RouteStop) => openEditor({ kind: 'edit', stop, version: trip.routeVersion });
 
   const handleLegModeChange = (legId: string, nextMode: TravelMode) => {
     const updatedLegs = trip.legs.map((l) =>
@@ -204,14 +93,15 @@ export function ItineraryTab({
           <div className="font-mono text-[11px] uppercase tracking-[0.16em] text-muted">
             Journal Timeline · {trip.stops.length} Stops
           </div>
-          <h1 className="mt-1 font-display text-2xl font-semibold text-olive sm:text-3xl">
+          <h1 ref={heading} tabIndex={-1} className="mt-1 font-display text-2xl font-semibold text-olive sm:text-3xl">
             Itinerary &amp; Travel Modes
           </h1>
         </div>
         <Button
           variant="terracotta"
           disabled={!canEdit || saving}
-          aria-expanded={showAddForm}
+          aria-expanded={Boolean(editor)}
+          aria-controls={editor ? "stop-editor" : undefined}
           onClick={() => openInsertForm(Math.max(0, trip.stops.length - 2))}
           className="text-xs"
         >
@@ -220,157 +110,15 @@ export function ItineraryTab({
         </Button>
       </div>
 
-      {/* Add / Edit Stop Drawer */}
-      {showAddForm && (
-        <Card className="p-5">
-          <div className="flex items-center justify-between border-b border-hairline pb-3">
-            <h2 className="font-display text-lg font-semibold text-olive">
-              {editingStopId ? 'Edit Journal Stop' : 'Insert New Stop'}
-            </h2>
-            <button
-              type="button"
-              aria-label="Close stop form"
-              onClick={closeForm}
-              className="grid min-h-10 min-w-10 place-items-center text-muted hover:text-olive"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-          <form onSubmit={handleSaveStop} className="mt-4 grid gap-4 sm:grid-cols-3">
-            <div>
-              <label htmlFor="stop-location-name" className="mb-1 block font-mono text-[10px] uppercase text-muted">
-                Location Name
-              </label>
-              <input id="stop-location-name" ref={stopNameField}
-                type="text"
-                required
-                value={stopName}
-                readOnly={editingEndpoint && !canChangeEndpoints}
-                onChange={(e) => setStopName(e.target.value)}
-                placeholder="City or landmark"
-                className="w-full rounded-sm border border-hairline bg-parchment/40 px-3 py-2 text-sm text-olive outline-none focus:border-olive"
-              />
-            </div>
-            <div>
-              <label htmlFor="stop-region-state" className="mb-1 block font-mono text-[10px] uppercase text-muted">
-                Region / State
-              </label>
-              <input id="stop-region-state"
-                type="text"
-                value={stopRegion}
-                onChange={(e) => setStopRegion(e.target.value)}
-                placeholder="Region"
-                className="w-full rounded-sm border border-hairline bg-parchment/40 px-3 py-2 text-sm text-olive outline-none focus:border-olive"
-              />
-            </div>
-            <div>
-              <label htmlFor="stop-duration-of-stay" className="mb-1 block font-mono text-[10px] uppercase text-muted">
-                Duration of Stay
-              </label>
-              <input id="stop-duration-of-stay"
-                type="text"
-                value={durationLabel}
-                onChange={(e) => setDurationLabel(e.target.value)}
-                placeholder="e.g. 2 Nights or 3 Hours"
-                className="w-full rounded-sm border border-hairline bg-parchment/40 px-3 py-2 text-sm text-olive outline-none focus:border-olive"
-              />
-            </div>
-            <div>
-              <label htmlFor="stop-arrival" className="mb-1 block font-mono text-[10px] uppercase text-muted">
-                Arrival
-              </label>
-              <input id="stop-arrival"
-                type="datetime-local"
-                value={arrivalAt}
-                onChange={(e) => setArrivalAt(e.target.value)}
-                className="w-full rounded-sm border border-hairline bg-parchment/40 px-3 py-2 font-mono text-xs text-olive outline-none focus:border-olive"
-              />
-            </div>
-            <div>
-              <label htmlFor="stop-departure" className="mb-1 block font-mono text-[10px] uppercase text-muted">
-                Departure
-              </label>
-              <input id="stop-departure"
-                type="datetime-local"
-                value={departureAt}
-                onChange={(e) => setDepartureAt(e.target.value)}
-                className="w-full rounded-sm border border-hairline bg-parchment/40 px-3 py-2 font-mono text-xs text-olive outline-none focus:border-olive"
-              />
-            </div>
-            {!editingStopId && (
-              <div>
-                <label htmlFor="stop-insert-position" className="mb-1 block font-mono text-[10px] uppercase text-muted">
-                  Insert Position
-                </label>
-                <select id="stop-insert-position"
-                  value={insertAfterIndex}
-                  onChange={(e) => setInsertAfterIndex(Number(e.target.value))}
-                  className="w-full rounded-sm border border-hairline bg-parchment/40 px-3 py-2 text-sm text-olive outline-none focus:border-olive"
-                >
-                  {trip.stops.map((s, idx) => (
-                    <option key={s.id} value={idx}>
-                      After {idx + 1}. {s.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-            {!editingStopId && (
-              <div>
-                <label htmlFor="stop-travel-mode-to-stop" className="mb-1 block font-mono text-[10px] uppercase text-muted">
-                  Travel Mode to Stop
-                </label>
-                <select id="stop-travel-mode-to-stop"
-                  value={incomingMode}
-                  onChange={(e) => setIncomingMode(e.target.value as TravelMode)}
-                  className="w-full rounded-sm border border-hairline bg-parchment/40 px-3 py-2 text-sm text-olive outline-none focus:border-olive"
-                >
-                  {MODE_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-            <div className="grid grid-cols-2 gap-3 sm:col-span-2">
-              <label className="text-xs text-muted">
-                Latitude (optional)
-                <input type="number" step="any" min="-90" max="90" value={latitude} onChange={(e) => setLatitude(e.target.value)}
-                  className="mt-1 w-full rounded-sm border border-hairline bg-parchment/40 px-2 py-2" />
-              </label>
-              <label className="text-xs text-muted">
-                Longitude (optional)
-                <input type="number" step="any" min="-180" max="180" value={longitude} onChange={(e) => setLongitude(e.target.value)}
-                  className="mt-1 w-full rounded-sm border border-hairline bg-parchment/40 px-2 py-2" />
-              </label>
-            </div>
-            <div className="sm:col-span-2">
-              <label htmlFor="stop-journal-notes" className="mb-1 block font-mono text-[10px] uppercase text-muted">
-                Journal Notes
-              </label>
-              <input id="stop-journal-notes"
-                type="text"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Planned sights, reservations, or meeting point"
-                className="w-full rounded-sm border border-hairline bg-parchment/40 px-3 py-2 text-sm text-olive outline-none focus:border-olive"
-              />
-            </div>
-            <div className="flex items-end">
-              <Button type="submit" disabled={!canEdit || saving} variant="primary" className="w-full">
-                {editingStopId ? 'Save Changes' : 'Add Stop to Route'}
-              </Button>
-            </div>
-          </form>
-        </Card>
-      )}
+      {editor && <StopEditor key={editor.kind === 'edit' ? editor.stop.id : 'insert-' + editor.afterIndex}
+        target={editor} trip={trip} canEdit={canEdit} saving={saving} canChangeEndpoints={canChangeEndpoints}
+        onSave={saveRoute} onClose={() => setEditor(undefined)} />}
 
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Journal Entries Timeline */}
         <div className="space-y-3 lg:col-span-7">
           {trip.stops.map((stop, idx) => {
-            const nextLeg = trip.legs.find((l) => l.fromStopId === stop.id);
+            const nextLeg = legsByOrigin.get(stop.id);
             const modeMeta = nextLeg
               ? MODE_OPTIONS.find((m) => m.value === nextLeg.mode) ?? MODE_OPTIONS[0]
               : null;
@@ -489,12 +237,10 @@ export function ItineraryTab({
                         aria-label={'Travel mode from ' + stop.name + ' to ' + trip.stops[idx + 1]?.name}
                         disabled={!canEdit || saving}
                         value={nextLeg.mode}
-                        onChange={(e) =>
-                          handleLegModeChange(
-                            nextLeg.id,
-                            e.target.value as TravelMode
-                          )
-                        }
+                        onChange={({ target }) => {
+                          const option = MODE_OPTIONS.find(({ value }) => value === target.value);
+                          if (option) handleLegModeChange(nextLeg.id, option.value);
+                        }}
                         className="bg-transparent font-medium text-olive outline-none cursor-pointer"
                       >
                         {MODE_OPTIONS.map((opt) => (
@@ -548,7 +294,7 @@ export function ItineraryTab({
               <ol className="list-decimal space-y-2 pl-5">
                 {trip.stops.map((stop, index) => {
                   const next = trip.stops[index + 1];
-                  const leg = next && trip.legs.find((leg) => leg.fromStopId === stop.id && leg.toStopId === next.id);
+                  const leg = next && legsByOrigin.get(stop.id);
                   return <li key={stop.id}>
                     <strong>{stop.name}</strong> {stop.region && <span>({stop.region})</span>}
                     {leg && <span className="block text-muted">{MODE_OPTIONS.find(({ value }) => value === leg.mode)?.label} to {next.name}</span>}

@@ -8,6 +8,8 @@ import {
   UserPlus,
 } from 'lucide-react';
 import type { MemberRole, Trip, TripMember } from '../../types/trip';
+import { travellerInitials } from '../../domain/travellers';
+import { useClipboardFeedback } from '../../components/ui/useClipboardFeedback';
 import {
   Badge,
   Button,
@@ -33,40 +35,25 @@ export function MembersTab({
   onToggleMemberLeave: (memberId: string) => void;
   onToggleRole: (memberId: string) => void;
 }) {
-  const [copiedLink, setCopiedLink] = React.useState(false);
   const [newName, setNewName] = React.useState('');
   const [newEmail, setNewEmail] = React.useState('');
   const [joinDate, setJoinDate] = React.useState(`${trip.startDate}T09:00`);
   const [newRole, setNewRole] = React.useState<MemberRole>('member');
 
-  const [copyError, setCopyError] = React.useState(false);
   const inviteUrl = `${window.location.origin}/?join=${encodeURIComponent(trip.inviteCode)}`;
+  const { status: copyStatus, copy: copyInvite } = useClipboardFeedback(inviteUrl);
 
-  const copyInvite = async () => {
-    try {
-      await navigator.clipboard.writeText(inviteUrl);
-      setCopyError(false);
-      setCopiedLink(true);
-      window.setTimeout(() => setCopiedLink(false), 1800);
-    } catch {
-      setCopyError(true);
-    }
-  };
-
-  const handleAdd = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newName.trim()) return;
-    const parts = newName.trim().split(/\s+/);
-    const initials = parts
-      .slice(0, 2)
-      .map((p) => p[0]?.toUpperCase() ?? '')
-      .join('');
+  const handleAdd = (event: React.FormEvent) => {
+    event.preventDefault();
+    const name = newName.trim();
+    const [firstName] = name.split(/\s+/);
+    if (!firstName || !Number.isFinite(Date.parse(joinDate))) return;
     onAddMember({
-      id: `m-${Date.now()}`,
-      name: newName.trim(),
-      email: newEmail.trim() || `${parts[0].toLowerCase()}@tripsplit.demo`,
-      initials: initials || 'TR',
-      accentColor: PALETTE_SWATCHES[trip.members.length % PALETTE_SWATCHES.length],
+      id: crypto.randomUUID(),
+      name,
+      email: newEmail.trim() || `${firstName.toLowerCase()}@tripsplit.demo`,
+      initials: travellerInitials(name),
+      accentColor: PALETTE_SWATCHES[trip.members.length % PALETTE_SWATCHES.length] ?? '#343F2E',
       role: newRole,
       status: 'active',
       joinedAt: joinDate,
@@ -91,12 +78,12 @@ export function MembersTab({
       <section className="overflow-hidden rounded-md border border-hairline bg-paper shadow-ticket">
         <div className="flex flex-wrap items-center justify-between gap-4 bg-olive px-6 py-4 text-paper">
           <div className="flex items-center gap-2.5">
-            <Ticket className="h-4 w-4 text-sand" />
+            <Ticket className="h-4 w-4 text-sand-light" />
             <span className="font-mono text-xs uppercase tracking-[0.16em]">
               Shareable Invite Ticket
             </span>
           </div>
-          <span className="font-mono text-xs text-sand">
+          <span className="font-mono text-xs text-sand-light">
             PASS CODE: {trip.inviteCode || 'Unavailable'}
           </span>
         </div>
@@ -116,8 +103,8 @@ export function MembersTab({
             <div className="rounded-sm border border-hairline bg-parchment px-3 py-2 font-mono text-xs text-olive">
               {trip.inviteCode || 'No active pass available'}
             </div>
-            <Button variant="terracotta" disabled={!trip.inviteCode || Boolean(trip.archivedAt)} onClick={copyInvite} className="text-xs">
-              {copiedLink ? (
+            <Button variant="terracotta" disabled={!trip.inviteCode || Boolean(trip.archivedAt)} onClick={() => void copyInvite()} className="text-xs">
+              {copyStatus === 'copied' ? (
                 <>
                   <Check className="h-4 w-4" />
                   Link Copied
@@ -129,9 +116,10 @@ export function MembersTab({
                 </>
               )}
             </Button>
+            <span role="status" className="sr-only">{copyStatus === 'copied' ? 'Invitation link copied' : ''}</span>
           </div>
         </div>
-        {copyError && <p role="alert" className="mt-3 break-all text-xs">Clipboard unavailable. Share this link: {inviteUrl}</p>}
+        {copyStatus === 'failed' && <p role="alert" className="mt-3 break-all text-xs">Clipboard unavailable. Share this link: {inviteUrl}</p>}
       </section>
 
       {/* Add Late Joiner / Member Form */}
@@ -174,7 +162,9 @@ export function MembersTab({
             </label>
             <select id="member-role"
               value={newRole}
-              onChange={(e) => setNewRole(e.target.value as MemberRole)}
+              onChange={({ target }) => {
+                if (target.value === 'admin' || target.value === 'member') setNewRole(target.value);
+              }}
               className="w-full rounded-sm border border-hairline bg-parchment/40 px-3 py-2 text-sm text-olive outline-none focus:border-olive"
             >
               <option value="member">Member</option>

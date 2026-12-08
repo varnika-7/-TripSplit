@@ -12,6 +12,20 @@ const CURRENCY_MAP: Record<CurrencyCode, CurrencyConfig> = {
   EUR: { symbol: '€', minorUnits: 100, locale: 'de-DE' },
   GBP: { symbol: '£', minorUnits: 100, locale: 'en-GB' },
 };
+export const CURRENCIES: CurrencyCode[] = ['INR', 'USD', 'EUR', 'GBP'];
+
+const formatters = new Map<string, { whole: Intl.NumberFormat; separator: string }>();
+
+function getFormatters(locale: string) {
+  const cached = formatters.get(locale);
+  if (cached) return cached;
+  const value = {
+    whole: new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }),
+    separator: new Intl.NumberFormat(locale).formatToParts(1.1).find(({ type }) => type === 'decimal')?.value ?? '.',
+  };
+  formatters.set(locale, value);
+  return value;
+}
 
 /**
  * Formats an integer minor-unit amount (e.g., 900000 paise -> ₹9,000 or ₹9,000.50).
@@ -27,8 +41,8 @@ export function formatMinorCurrency(
   const absMinor = Math.abs(Math.round(amountMinor));
   const remainder = absMinor % cfg.minorUnits;
   const whole = (absMinor - remainder) / cfg.minorUnits;
-  const formattedWhole = new Intl.NumberFormat(cfg.locale, { maximumFractionDigits: 0 }).format(whole);
-  const separator = new Intl.NumberFormat(cfg.locale).formatToParts(1.1).find((part) => part.type === 'decimal')?.value ?? '.';
+  const { whole: integerFormatter, separator } = getFormatters(cfg.locale);
+  const formattedWhole = integerFormatter.format(whole);
   const formattedNumber = options.alwaysShowDecimals || remainder
     ? formattedWhole + separator + String(remainder).padStart(2, '0')
     : formattedWhole;

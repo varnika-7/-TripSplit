@@ -1,11 +1,12 @@
+import { errorMessage } from '../../lib/errors';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Settings } from 'lucide-react';
 import { Button, Card } from '../../components/ui/Primitives';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { computeMemberBalances } from '../../domain/balances';
-import { formatMinorCurrency } from '../../domain/money';
+import { CURRENCIES, formatMinorCurrency } from '../../domain/money';
 import type { TripManagementAction } from '../../services/tripService';
-import type { CurrencyCode, Trip, TripDetails } from '../../types/trip';
+import type { Trip, TripDetails } from '../../types/trip';
 
 const labels: Record<TripManagementAction, string> = {
   archive: 'Archive Trip', restore: 'Restore Trip', transfer: 'Transfer Ownership', leave: 'Leave Trip', delete: 'Delete Trip',
@@ -49,7 +50,7 @@ export function TripManagement({
       await operation();
       onSuccess();
     } catch (err) {
-      setError((err as Error).message);
+      setError(errorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -108,8 +109,11 @@ export function TripManagement({
         </label>)}
         <label className="text-xs text-muted">Base currency
           <select className={input} value={details.baseCurrency} disabled={Boolean(trip.expenses.length || trip.settlements?.length)}
-            onChange={(event) => setDetails({ ...details, baseCurrency: event.target.value as CurrencyCode })}>
-            {['INR', 'USD', 'EUR', 'GBP'].map((code) => <option key={code}>{code}</option>)}
+            onChange={({ target }) => {
+              const baseCurrency = CURRENCIES.find((code) => code === target.value);
+              if (baseCurrency) setDetails({ ...details, baseCurrency });
+            }}>
+            {CURRENCIES.map((code) => <option key={code}>{code}</option>)}
           </select>
         </label>
         {(['startDate', 'endDate'] as const).map((key) => <label key={key} className="text-xs text-muted">

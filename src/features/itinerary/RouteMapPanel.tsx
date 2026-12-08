@@ -9,15 +9,16 @@ export default function RouteMapPanel({ stops }: { stops: RouteStop[] }) {
 
   React.useEffect(() => {
     const el = containerRef.current;
-    if (!el || mapError) return;
+    if (!el || mapError) return undefined;
 
     let map: L.Map | undefined;
     try {
-      map = L.map(el, { scrollWheelZoom: false });
+      const instance = L.map(el, { scrollWheelZoom: false });
+      map = instance;
       const tileLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; OpenStreetMap contributors',
         maxZoom: 18,
-      }).addTo(map);
+      }).addTo(instance);
 
       tileLayer.once('tileerror', () => setMapError(true));
       const locatedStops = stops.filter((stop) => stop.lat !== 0 || stop.lng !== 0);
@@ -28,7 +29,7 @@ export default function RouteMapPanel({ stops }: { stops: RouteStop[] }) {
           weight: 3,
           opacity: 0.9,
           dashArray: '6 6',
-        }).addTo(map);
+        }).addTo(instance);
       }
 
       locatedStops.forEach((stop) => {
@@ -42,26 +43,26 @@ export default function RouteMapPanel({ stops }: { stops: RouteStop[] }) {
           fillOpacity: 1,
         })
           .bindPopup(popup)
-          .addTo(map!);
+          .addTo(instance);
       });
 
-      if (coords.length === 1) map.setView(coords[0], 10);
+      const [firstCoordinate] = coords;
+      if (coords.length === 1 && firstCoordinate) instance.setView(firstCoordinate, 10);
       else if (coords.length > 1) {
-        map.fitBounds(L.latLngBounds(coords), { padding: [28, 28] });
+        instance.fitBounds(L.latLngBounds(coords), { padding: [28, 28] });
       }
 
-      return () => {
-        map?.remove();
-      };
+      return () => { instance.remove(); };
     } catch {
       map?.remove();
       setMapError(true);
+      return undefined;
     }
   }, [stops, mapError]);
 
   if (mapError || stops.every((stop) => stop.lat === 0 && stop.lng === 0)) {
     return (
-      <div className="flex h-64 items-center justify-center rounded-sm border border-hairline bg-parchment p-6 text-center text-xs text-muted">
+      <div role="status" className="flex h-64 items-center justify-center rounded-sm border border-hairline bg-parchment p-6 text-center text-xs text-muted">
         {mapError ? 'Map tiles are unavailable.' : 'Add coordinates to a stop to show it on the map.'}
       </div>
     );

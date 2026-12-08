@@ -126,3 +126,4 @@ export interface SettlementPayment extends SettlementTransfer {
 }
 
 export type TripDetails = Pick<Trip, 'name' | 'origin' | 'destination' | 'description' | 'startDate' | 'endDate' | 'baseCurrency'>;
+export type CreateTripInput = Omit<TripDetails, 'description'> & { adminName: string };

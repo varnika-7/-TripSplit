@@ -1,13 +1,5 @@
 import type { PendingExpense } from './offlineStore';
-
-export function errorMessage(error: unknown) {
-  if (error instanceof Error) return error.message;
-  return typeof error === 'string' ? error : 'An unexpected error occurred.';
-}
-
-export function isConnectionError(error: unknown) {
-  return /fetch|network|timeout|connection|gateway|temporar|^offline$/i.test(errorMessage(error));
-}
+import { errorMessage, isConnectionError } from '../lib/errors.ts';
 
 export async function syncPendingExpenses(
   userId: string,

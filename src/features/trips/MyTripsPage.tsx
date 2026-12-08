@@ -1,3 +1,4 @@
+import { errorMessage } from '../../lib/errors';
 import React from 'react';
 import {
   ArrowLeft,
@@ -9,9 +10,9 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import type { CurrencyCode, Trip, TripStatus } from '../../types/trip';
+import type { CreateTripInput, CurrencyCode, Trip, TripStatus } from '../../types/trip';
 import { localDateTime } from '../../domain/dates';
-import { formatMinorCurrency } from '../../domain/money';
+import { CURRENCIES, formatMinorCurrency, getCurrencySymbol } from '../../domain/money';
 import {
   Button,
   Card,
@@ -57,15 +58,7 @@ export function MyTripsPage({
   onSignOut?: () => void;
   onRefresh?: () => void;
   onSelectTrip: (tripId: string) => void;
-  onCreateTrip: (input: {
-    name: string;
-    origin: string;
-    destination: string;
-    startDate: string;
-    endDate: string;
-    baseCurrency: CurrencyCode;
-    adminName: string;
-  }) => Promise<void>;
+  onCreateTrip: (input: CreateTripInput) => Promise<void>;
   onJoinTripByCode: (code: string, memberName: string) => Promise<string | null>;
   onBackToLanding: () => void;
 }) {
@@ -81,7 +74,7 @@ export function MyTripsPage({
       await onSaveProfile(profileDraft.trim());
       setProfileDraft(null);
     } catch (err) {
-      setProfileError((err as Error).message);
+      setProfileError(errorMessage(err));
     } finally {
       setSavingProfile(false);
     }
@@ -131,7 +124,7 @@ export function MyTripsPage({
         adminName: profileName ?? (adminName.trim() || 'Trip Organiser'),
       });
     } catch (err) {
-      setCreateError((err as Error).message);
+      setCreateError(errorMessage(err));
     } finally {
       setSubmitting(false);
     }
@@ -149,7 +142,7 @@ export function MyTripsPage({
       );
       setJoinError(err);
     } catch (err) {
-      setJoinError((err as Error).message);
+      setJoinError(errorMessage(err));
     } finally {
       setSubmitting(false);
     }
@@ -174,6 +167,8 @@ export function MyTripsPage({
           <div className="flex items-center gap-2">
             <Button
               variant="outline"
+              aria-expanded={showJoin}
+              aria-controls={showJoin ? 'join-trip-form' : undefined}
               onClick={() => {
                 setShowJoin((v) => !v);
                 setShowCreate(false);
@@ -185,6 +180,8 @@ export function MyTripsPage({
             </Button>
             <Button
               variant="terracotta"
+              aria-expanded={showCreate}
+              aria-controls={showCreate ? 'create-trip-form' : undefined}
               onClick={() => {
                 setShowCreate((v) => !v);
                 setShowJoin(false);
@@ -211,12 +208,13 @@ export function MyTripsPage({
             </h1>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div role="group" aria-label="Filter by trip status" className="flex flex-wrap items-center gap-1.5">
             {(['all', 'ongoing', 'upcoming', 'completed'] as const).map(
               (status) => (
                 <button
                   key={status}
                   type="button"
+                  aria-pressed={filter === status}
                   onClick={() => setFilter(status)}
                   className={`rounded-sm border px-3 py-1.5 font-mono text-[11px] uppercase tracking-wider transition ${
                     filter === status
@@ -231,7 +229,7 @@ export function MyTripsPage({
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2" aria-label="Trip sections">
+        <div role="group" className="flex flex-wrap gap-2" aria-label="Trip sections">
           <Button variant={archived ? 'outline' : 'primary'} aria-pressed={!archived} onClick={() => { setArchived(false); setFilter('all'); }}>Active Trips</Button>
           <Button variant={archived ? 'primary' : 'outline'} aria-pressed={archived} onClick={() => { setArchived(true); setFilter('all'); }}>Archived Trips</Button>
         </div>
@@ -245,6 +243,7 @@ export function MyTripsPage({
               </h2>
               <button
                 type="button"
+                aria-label="Close join trip form"
                 onClick={() => setShowJoin(false)}
                 className="text-muted hover:text-olive"
               >
@@ -252,6 +251,7 @@ export function MyTripsPage({
               </button>
             </div>
             <form
+              id="join-trip-form"
               onSubmit={handleJoin}
               className="mt-4 grid gap-4 sm:grid-cols-3 sm:items-end"
             >
@@ -303,13 +303,14 @@ export function MyTripsPage({
               </h2>
               <button
                 type="button"
+                aria-label="Close create trip form"
                 onClick={() => setShowCreate(false)}
                 className="text-muted hover:text-olive"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <form onSubmit={handleCreate} className="mt-4 grid gap-4 sm:grid-cols-3">
+            <form id="create-trip-form" onSubmit={handleCreate} className="mt-4 grid gap-4 sm:grid-cols-3">
               <div className="sm:col-span-2">
                 <label htmlFor="archive-trip-title" className="mb-1 block font-mono text-[11px] uppercase text-muted">
                   Trip Title
@@ -369,13 +370,13 @@ export function MyTripsPage({
                 </label>
                 <select id="archive-currency"
                   value={currency}
-                  onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
+                  onChange={({ target }) => {
+                    const code = CURRENCIES.find((value) => value === target.value);
+                    if (code) setCurrency(code);
+                  }}
                   className="w-full rounded-sm border border-hairline bg-parchment/40 px-3 py-2 font-mono text-sm text-olive outline-none focus:border-olive"
                 >
-                  <option value="INR">INR (₹)</option>
-                  <option value="USD">USD ($)</option>
-                  <option value="EUR">EUR (€)</option>
-                  <option value="GBP">GBP (£)</option>
+                  {CURRENCIES.map((code) => <option key={code} value={code}>{code} ({getCurrencySymbol(code)})</option>)}
                 </select>
               </div>
               <div>

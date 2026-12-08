@@ -4,7 +4,8 @@ import { SAMPLE_TRIPS } from '../src/data/sampleTrip.ts';
 import { computeMemberBalances } from '../src/domain/balances.ts';
 import { tripDay } from '../src/domain/dates.ts';
 import { isMemberEligibleByDate, resolveExpenseParticipants } from '../src/domain/eligibility.ts';
-import { formatMinorCurrency, minorToDecimal, parseMinorCurrency } from '../src/domain/money.ts';
+import { formatMinorCurrency, getCurrencySymbol, minorToDecimal, parseMinorCurrency } from '../src/domain/money.ts';
+import { avatarColors } from '../src/lib/contrast.ts';
 import { insertStopAt, moveStop, removeStopById } from '../src/domain/route.ts';
 import { computeSimplifiedSettlement } from '../src/domain/settlement.ts';
 import { allocatePercentages, computeExpenseSharesMinor } from '../src/domain/splitting.ts';
@@ -42,6 +43,8 @@ test('membership dates, inactive intervals, overrides and saved participants', (
   assert.equal(isMemberEligibleByDate(group[3], group[3].inactiveWindows[0].returnedAt), true);
   assert.equal(isMemberEligibleByDate(group[0], 'invalid'), false);
   assert.deepEqual(computeExpenseSharesMinor(receipt({ savedSharesMinor: { c: 101 } }), group), { c: 101 });
+  assert.deepEqual(resolveExpenseParticipants({ ...expense, participantIds: ['d'], savedSharesMinor: { d: 101 } }, group),
+    { includedIds: ['d'], excludedByWindowIds: [] });
 });
 
 test('exact splits require a safe share for every participant and the exact total', () => {
@@ -73,6 +76,16 @@ test('currency input and formatting preserve paise and reject invalid or unsafe 
   assert.equal(formatMinorCurrency(123456789, 'INR', { showSign: true }), '+₹12,34,567.89');
   assert.equal(formatMinorCurrency(-125, 'EUR'), '-€1,25');
   assert.equal(formatMinorCurrency(100, 'GBP', { alwaysShowDecimals: true }), '£1.00');
+  assert.equal(getCurrencySymbol('USD'), '$');
+  assert.equal(getCurrencySymbol('unsupported'), '₹');
+});
+
+test('traveller avatar captions retain contrast across the journal palette', () => {
+  assert.deepEqual(avatarColors('#343F2E'), { backgroundColor: '#343F2E', color: '#FFFDF6' });
+  for (const accent of ['#78866B', '#C39C77', '#B96343', '#FFFFFF']) {
+    assert.deepEqual(avatarColors(accent), { backgroundColor: accent, color: '#000000' });
+  }
+  assert.deepEqual(avatarColors('transparent'), avatarColors('#343F2E'));
 });
 
 test('partial splits and self-spending only move balances for involved travellers', () => {

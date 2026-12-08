@@ -1,11 +1,12 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react';
 
-export function ConfirmDialog({ title, description, busy, onDismiss, children }: {
+export function ConfirmDialog({ title, description, busy, onDismiss, children, fallbackFocus }: {
   title: string;
   description: ReactNode;
   busy: boolean;
   onDismiss: () => void;
   children: ReactNode;
+  fallbackFocus?: RefObject<HTMLElement>;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -15,12 +16,14 @@ export function ConfirmDialog({ title, description, busy, onDismiss, children }:
     const dialog = dialogRef.current;
     if (!dialog) return;
     const trigger = document.activeElement;
+    const fallback = fallbackFocus?.current;
     dialog.showModal();
     return () => {
       dialog.close();
-      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
+      if (trigger instanceof HTMLElement && trigger.isConnected && !trigger.matches(':disabled')) trigger.focus();
+      else if (fallback?.isConnected) fallback.focus();
     };
-  }, []);
+  }, [fallbackFocus]);
 
   return (
     <dialog ref={dialogRef} aria-labelledby={titleId} aria-describedby={descriptionId}

@@ -14,6 +14,7 @@ import {
 import type { Trip } from '../../types/trip';
 import { Badge, SessionStatusBanner, Wordmark } from '../ui/Primitives';
 import { cn } from '../../lib/cn';
+import { useClipboardFeedback } from '../ui/useClipboardFeedback';
 
 export type WorkspaceTab =
   | 'overview'
@@ -64,24 +65,13 @@ export function WorkspaceShell({
   onSignOut: () => void;
   children: React.ReactNode;
 }) {
-  const [copied, setCopied] = React.useState(false);
+  const { status: copyStatus, copy: copyInviteCode } = useClipboardFeedback(trip.inviteCode);
   const main = React.useRef<HTMLElement>(null);
   const navigate = (tab: WorkspaceTab) => {
     onTabChange(tab);
     main.current?.focus();
   };
 
-  const [copyError, setCopyError] = React.useState(false);
-  const handleCopyCode = async () => {
-    try {
-      await navigator.clipboard.writeText(trip.inviteCode);
-      setCopyError(false);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      setCopyError(true);
-    }
-  };
 
   return (
     <div className="min-h-screen bg-parchment paper-grain pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-0">
@@ -118,7 +108,7 @@ export function WorkspaceShell({
             {/* Active Boarding Stub */}
             <div className="rounded-sm border border-paper/20 bg-olive-deep p-4">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-sand">
+                <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-sand-light">
                   {STATUS_LABELS[trip.status]}
                 </span>
                 <span className="font-mono text-[10px] text-paper/70">
@@ -136,28 +126,31 @@ export function WorkspaceShell({
                   <div className="font-mono text-[9px] uppercase tracking-wider text-paper/60">
                     Pass Code
                   </div>
-                  <div className="font-mono text-xs font-semibold text-sand">
+                  <div className="font-mono text-xs font-semibold text-sand-light">
                     {trip.inviteCode}
                   </div>
                 </div>
                 <button
                   type="button"
                   disabled={!trip.inviteCode || Boolean(trip.archivedAt)}
-                  onClick={handleCopyCode}
+                  onClick={() => void copyInviteCode()}
                   className="inline-flex items-center gap-1 rounded-sm border border-paper/20 px-2 py-1 font-mono text-[10px] text-paper transition hover:bg-paper/10"
                 >
-                  {copied ? (
+                  {copyStatus === 'copied' ? (
                     <>
-                      <Check className="h-3 w-3 text-sand" />
+                      <Check className="h-3 w-3 text-sand-light" />
                       Copied
                     </>
                   ) : (
                     <>
                       <Copy className="h-3 w-3" />
-                      {copyError ? 'Copy failed' : 'Copy'}
+                      {copyStatus === 'failed' ? 'Copy failed' : 'Copy'}
                     </>
                   )}
                 </button>
+                <span role="status" className="sr-only">
+                  {copyStatus === 'copied' ? 'Invite code copied' : copyStatus === 'failed' ? 'Could not copy invite code' : ''}
+                </span>
               </div>
             </div>
 
@@ -176,7 +169,7 @@ export function WorkspaceShell({
                       'flex w-full items-center gap-3 rounded-sm px-3 py-2.5 text-sm font-medium transition-colors',
                       active
                         ? 'bg-paper text-olive'
-                        : 'text-paper/80 hover:bg-paper/10 hover:text-paper'
+                        : 'text-paper hover:bg-paper/10'
                     )}
                   >
                     <Icon className="h-4 w-4 shrink-0" />
@@ -189,7 +182,7 @@ export function WorkspaceShell({
 
           <div className="space-y-3 border-t border-paper/15 pt-4 text-xs text-paper/75">
             <div className="flex items-center gap-2">
-              <BookOpen className="h-3.5 w-3.5 text-sand" />
+              <BookOpen className="h-3.5 w-3.5 text-sand-light" />
               <span>
                 {isDemoMode ? 'Isolated Demo Archive' : 'Cloud Trip Ledger'}
               </span>
@@ -201,7 +194,7 @@ export function WorkspaceShell({
               <button
                 type="button"
                 onClick={onSignOut}
-                className="inline-flex items-center gap-1.5 font-mono text-[11px] text-sand hover:underline"
+                className="inline-flex items-center gap-1.5 font-mono text-[11px] text-sand-light hover:underline"
               >
                 <LogOut className="h-3 w-3" />
                 Sign Out

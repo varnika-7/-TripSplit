@@ -16,7 +16,7 @@ export default {
           hover: '#A35133',
           ink: '#964427',
         },
-        sand: '#C39C77',
+        sand: { DEFAULT: '#C39C77', light: '#D2AD88' },
         sage: '#78866B',
         hairline: '#D8CDBB',
         muted: '#756B5C',

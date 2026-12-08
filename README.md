@@ -153,12 +153,15 @@ Open the localhost URL displayed in the terminal.
 
 ```sh
 npm run lint
+npm run typecheck
 npm test
 npm run test:coverage
 npm run build
 ```
 
-Tests use Node's built-in runner and require no Supabase credentials. Coverage covers the domain modules and offline queue sync logic. GitHub Actions runs the type check, tests with coverage, and production build.
+ESLint checks TypeScript, React hooks, and JSX accessibility. Node runs the domain and integration tests without Supabase credentials. The coverage report includes the domain, trip mapping, demo trip setup, and IndexedDB and sync modules.
+
+GitHub Actions runs the quality checks and applies all migrations to a disposable PostgreSQL instance. The SQL regression suite checks invitation and membership permissions, RLS, receipt upload retries, rounding, and stale receipt writes.
 
 The production output is generated in the `dist/` directory.
 
@@ -167,6 +170,8 @@ The production output is generated in the `dist/` directory.
 The React frontend communicates with Supabase for authentication, shared trip data and database operations.
 
 PostgreSQL Row Level Security policies and database functions provide access controls and transactional operations. Realtime subscriptions keep supported trip data synchronized across members.
+
+App handles screen navigation and sessions. The trip archive hook handles loading and offline cache fallback, while the trip workspace owns mutations. Receipt and stop editors share pure domain validation with the test suite. Supabase queries infer their response types from the browser-facing schema, then map database records to domain types at the service boundary.
 
 IndexedDB stores pending offline receipts, while a service worker caches the application shell.
 

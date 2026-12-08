@@ -1,31 +1,14 @@
 import type { Session, User } from '@supabase/supabase-js';
-import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { errorMessage } from '../lib/errors';
+import { requireSupabase, supabase } from '../lib/supabase';
 
-export interface UserProfile {
-  id: string;
-  fullName: string;
-  email: string;
-  initials: string;
-}
-
-export interface AuthResult {
-  user: User | null;
-  session: Session | null;
-  needsEmailConfirmation: boolean;
-  error: string | null;
-}
-
-function getClient() {
-  if (!isSupabaseConfigured || !supabase) {
-    throw new Error(
-      'Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to .env.local.'
-    );
-  }
-  return supabase;
-}
+type AuthResult =
+  | { status: 'signed-in'; session: Session }
+  | { status: 'needs-confirmation' }
+  | { status: 'failed'; message: string };
 
 export async function getInitialSession(): Promise<Session | null> {
-  if (!isSupabaseConfigured || !supabase) return null;
+  if (!supabase) return null;
   const { data, error } = await supabase.auth.getSession();
   if (error) {
     throw new Error(error.message);
@@ -36,7 +19,7 @@ export async function getInitialSession(): Promise<Session | null> {
 export function subscribeAuthState(
   callback: (session: Session | null) => void
 ): () => void {
-  if (!isSupabaseConfigured || !supabase) return () => {};
+  if (!supabase) return () => {};
   const {
     data: { subscription },
   } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -53,7 +36,7 @@ function confirmationRedirect() {
 }
 
 export async function resendSignupConfirmation(email: string): Promise<void> {
-  const { error } = await getClient().auth.resend({
+  const { error } = await requireSupabase().auth.resend({
     type: 'signup',
     email: email.trim(),
     options: { emailRedirectTo: confirmationRedirect() },
@@ -67,7 +50,7 @@ export async function signUpWithEmail(input: {
   password: string;
 }): Promise<AuthResult> {
   try {
-    const client = getClient();
+    const client = requireSupabase();
     const { data, error } = await client.auth.signUp({
       email: input.email.trim(),
       password: input.password,
@@ -78,28 +61,12 @@ export async function signUpWithEmail(input: {
         },
       },
     });
-    if (error) {
-      return {
-        user: null,
-        session: null,
-        needsEmailConfirmation: false,
-        error: error.message,
-      };
-    }
-    const needsConfirmation = Boolean(data.user && !data.session);
-    return {
-      user: data.user ?? null,
-      session: data.session ?? null,
-      needsEmailConfirmation: needsConfirmation,
-      error: null,
-    };
-  } catch (err) {
-    return {
-      user: null,
-      session: null,
-      needsEmailConfirmation: false,
-      error: err instanceof Error ? err.message : 'Unable to register account.',
-    };
+    if (error) return { status: 'failed', message: error.message };
+    if (data.session) return { status: 'signed-in', session: data.session };
+    if (data.user) return { status: 'needs-confirmation' };
+    return { status: 'failed', message: 'Unable to register account.' };
+  } catch (error) {
+    return { status: 'failed', message: errorMessage(error) };
   }
 }
 
@@ -108,32 +75,16 @@ export async function signInWithEmail(input: {
   password: string;
 }): Promise<AuthResult> {
   try {
-    const client = getClient();
+    const client = requireSupabase();
     const { data, error } = await client.auth.signInWithPassword({
       email: input.email.trim(),
       password: input.password,
     });
-    if (error) {
-      return {
-        user: null,
-        session: null,
-        needsEmailConfirmation: false,
-        error: error.message,
-      };
-    }
-    return {
-      user: data.user ?? null,
-      session: data.session ?? null,
-      needsEmailConfirmation: false,
-      error: null,
-    };
-  } catch (err) {
-    return {
-      user: null,
-      session: null,
-      needsEmailConfirmation: false,
-      error: err instanceof Error ? err.message : 'Unable to sign in.',
-    };
+    if (error) return { status: 'failed', message: error.message };
+    if (data.session) return { status: 'signed-in', session: data.session };
+    return { status: 'failed', message: 'Unable to sign in.' };
+  } catch (error) {
+    return { status: 'failed', message: errorMessage(error) };
   }
 }
 
@@ -145,34 +96,18 @@ export async function signOutUser(): Promise<void> {
   }
 }
 
-export function profileFromUser(user: User): UserProfile {
-  const fullName =
-    (typeof user.user_metadata?.full_name === 'string' &&
-      user.user_metadata.full_name.trim()) ||
-    user.email?.split('@')[0] ||
-    'Traveller';
-  const parts = fullName.split(/\s+/);
-  const initials =
-    parts
-      .slice(0, 2)
-      .map((p) => p[0]?.toUpperCase() ?? '')
-      .join('') || 'TR';
-
-  return {
-    id: user.id,
-    fullName,
-    email: user.email ?? '',
-    initials,
-  };
+export function sessionDisplayName(user: User): string {
+  const name: unknown = user.user_metadata?.full_name;
+  return (typeof name === 'string' && name.trim()) || user.email?.split('@')[0] || 'Traveller';
 }
 
 export async function fetchProfileName(userId: string): Promise<string> {
-  const { data, error } = await getClient().from('profiles').select('full_name').eq('id', userId).single();
+  const { data, error } = await requireSupabase().from('profiles').select('full_name').eq('id', userId).single();
   if (error) throw new Error(error.message);
   return data.full_name;
 }
 
 export async function saveProfileName(name: string): Promise<void> {
-  const { error } = await getClient().rpc('update_my_trip_profile', { p_name: name });
+  const { error } = await requireSupabase().rpc('update_my_trip_profile', { p_name: name });
   if (error) throw new Error(error.message);
 }
