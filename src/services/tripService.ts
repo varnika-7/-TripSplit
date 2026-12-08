@@ -440,10 +440,12 @@ export async function setTripStatusInSupabase(
 }
 
 export async function saveTripRoute(trip: Trip, stops: RouteStop[], legs: RouteLeg[]): Promise<void> {
-  const orderedLegs = stops.slice(1).map((stop, index) =>
-    legs.find((leg) => leg.fromStopId === stops[index].id && leg.toStopId === stop.id)
-  );
-  if (orderedLegs.some((leg) => !leg)) throw new Error('Each pair of stops needs a travel mode.');
+  const legsByOrigin = new Map(legs.map((leg) => [leg.fromStopId, leg]));
+  const orderedLegs = stops.slice(1).map((stop, index) => {
+    const leg = legsByOrigin.get(stops[index].id);
+    if (leg?.toStopId !== stop.id) throw new Error('Each pair of stops needs a travel mode.');
+    return leg;
+  });
   const { error } = await requireClient().rpc('save_trip_route', {
     p_trip_id: trip.id,
     p_version: trip.routeVersion,
@@ -459,10 +461,10 @@ export async function saveTripRoute(trip: Trip, stops: RouteStop[], legs: RouteL
       lng: stop.lng,
     })),
     p_legs: orderedLegs.map((leg) => ({
-      mode: leg?.mode,
-      estimated_duration: leg?.estimatedDuration,
-      distance_label: leg?.distanceLabel,
-      notes: leg?.notes,
+      mode: leg.mode,
+      estimated_duration: leg.estimatedDuration,
+      distance_label: leg.distanceLabel,
+      notes: leg.notes,
     })),
   });
   if (error) throw new Error(error.message);

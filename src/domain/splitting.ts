@@ -1,5 +1,5 @@
 import type { Expense, TripMember } from '../types/trip';
-import { resolveExpenseParticipants } from './eligibility';
+import { resolveExpenseParticipants } from './eligibility.ts';
 
 /**
  * Deterministically computes each participant's share in integer minor currency units.
@@ -12,38 +12,39 @@ export function computeExpenseSharesMinor(
   if (expense.savedSharesMinor) return expense.savedSharesMinor;
   const { includedIds } = resolveExpenseParticipants(expense, members);
 
-  if (expense.splitType === 'exact' && expense.exactSharesMinor) {
-    const result: Record<string, number> = {};
-    for (const id of includedIds) {
-      result[id] = expense.exactSharesMinor[id] ?? 0;
-    }
-    return result;
+  if (expense.splitType === 'exact') {
+    return allocateExactShares(expense.amountMinor, includedIds, expense.exactSharesMinor ?? {}) ?? {};
   }
-
-  if (includedIds.length === 0) {
-    return {};
-  }
-
   if (expense.splitType === 'percentage') {
     return allocatePercentages(expense.amountMinor, includedIds, expense.percentageBasisPoints ?? {}) ?? {};
   }
 
-  // Sort deterministically so remainder allocation never depends on UI array order
-  const sortedIds = [...includedIds].sort();
+  return allocateEqualShares(expense.amountMinor, includedIds);
+}
+
+export function allocateExactShares(amount: number, ids: string[], shares: Record<string, number>) {
+  const uniqueIds = [...new Set(ids)];
+  if (!uniqueIds.length || !Number.isSafeInteger(amount) || amount < 0) return null;
+  let remaining = amount;
+  for (const id of uniqueIds) {
+    const share = shares[id];
+    if (!Number.isSafeInteger(share) || share < 0 || share > remaining) return null;
+    remaining -= share;
+  }
+  return remaining === 0 ? Object.fromEntries(uniqueIds.map((id) => [id, shares[id]])) : null;
+}
+
+export function allocateEqualShares(amount: number, ids: string[]): Record<string, number> {
+  const sortedIds = [...new Set(ids)].sort();
   const count = sortedIds.length;
-  const baseShare = Math.floor(expense.amountMinor / count);
-  const remainder = expense.amountMinor % count;
-
-  const shares: Record<string, number> = {};
-  sortedIds.forEach((id, index) => {
-    shares[id] = baseShare + (index < remainder ? 1 : 0);
-  });
-
-  return shares;
+  if (!count || !Number.isSafeInteger(amount) || amount < 0) return {};
+  const baseShare = Math.floor(amount / count);
+  const remainder = amount % count;
+  return Object.fromEntries(sortedIds.map((id, index) => [id, baseShare + Number(index < remainder)]));
 }
 
 export function allocatePercentages(amount: number, ids: string[], points: Record<string, number>) {
-  if (!Number.isSafeInteger(amount) || amount < 0 || !ids.length ||
+  if (!Number.isSafeInteger(amount) || amount < 0 || !ids.length || new Set(ids).size !== ids.length ||
       ids.some((id) => !Number.isInteger(points[id]) || points[id] < 0 || points[id] > 10_000) ||
       ids.reduce((sum, id) => sum + points[id], 0) !== 10_000) return null;
   const ranked = ids.map((id) => {

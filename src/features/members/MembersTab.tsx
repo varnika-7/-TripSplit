@@ -145,10 +145,10 @@ export function MembersTab({
           className="mt-3 grid gap-3 sm:grid-cols-4 sm:items-end"
         >
           <div>
-            <label className="mb-1 block font-mono text-[10px] uppercase text-muted">
+            <label htmlFor="member-name" className="mb-1 block font-mono text-[10px] uppercase text-muted">
               Name
             </label>
-            <input
+            <input id="member-name"
               type="text"
               required
               value={newName}
@@ -158,10 +158,10 @@ export function MembersTab({
             />
           </div>
           <div>
-            <label className="mb-1 block font-mono text-[10px] uppercase text-muted">
+            <label htmlFor="member-joined-at" className="mb-1 block font-mono text-[10px] uppercase text-muted">
               Join Date &amp; Time
             </label>
-            <input
+            <input id="member-joined-at"
               type="datetime-local"
               value={joinDate}
               onChange={(e) => setJoinDate(e.target.value)}
@@ -169,10 +169,10 @@ export function MembersTab({
             />
           </div>
           <div>
-            <label className="mb-1 block font-mono text-[10px] uppercase text-muted">
+            <label htmlFor="member-role" className="mb-1 block font-mono text-[10px] uppercase text-muted">
               Role
             </label>
-            <select
+            <select id="member-role"
               value={newRole}
               onChange={(e) => setNewRole(e.target.value as MemberRole)}
               className="w-full rounded-sm border border-hairline bg-parchment/40 px-3 py-2 text-sm text-olive outline-none focus:border-olive"

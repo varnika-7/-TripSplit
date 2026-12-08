@@ -1,5 +1,5 @@
 import type { Expense, MemberBalance, TripMember, SettlementPayment } from '../types/trip';
-import { computeExpenseSharesMinor } from './splitting';
+import { computeExpenseSharesMinor } from './splitting.ts';
 
 /**
  * Computes running paid, consumed, and net balances for every trip member

@@ -22,7 +22,8 @@ import {
 } from '../../domain/eligibility';
 import type { PendingExpense } from '../../services/offlineStore';
 import { localDateTime, tripDay } from '../../domain/dates';
-import { allocatePercentages, computeExpenseSharesMinor } from '../../domain/splitting';
+import { allocateEqualShares, allocateExactShares, allocatePercentages, computeExpenseSharesMinor } from '../../domain/splitting';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { Badge, Button, Card } from '../../components/ui/Primitives';
 
 const CATEGORY_LABELS: Record<ExpenseCategory | 'all', string> = {
@@ -86,9 +87,18 @@ export function ExpensesTab({
   const [deleting, setDeleting] = React.useState<Expense | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [deleteError, setDeleteError] = React.useState('');
+  const formTrigger = React.useRef<HTMLElement>();
+  const titleField = React.useRef<HTMLInputElement>(null);
+  const heading = React.useRef<HTMLHeadingElement>(null);
+  const closeForm = () => {
+    setShowAdd(false);
+    if (formTrigger.current?.isConnected) formTrigger.current.focus();
+    else heading.current?.focus();
+  };
+  const memberMap = React.useMemo(() => new Map(trip.members.map((member) => [member.id, member])), [trip.members]);
   const expenseDate = localDateTime(draftDate) === occurredAt ? draftDate : occurredAt;
   const isSelectedAndEligible = (id: string) => {
-    const member = trip.members.find((entry) => entry.id === id);
+    const member = memberMap.get(id);
     return Boolean(member && (
       isMemberEligibleByDate(member, expenseDate) ||
       overrideIds.includes(id) ||
@@ -97,6 +107,7 @@ export function ExpensesTab({
   };
 
   const openForm = (expense: Expense | null) => {
+    if (!showAdd && document.activeElement instanceof HTMLElement) formTrigger.current = document.activeElement;
     const originalDate = expense?.occurredAt ?? new Date().toISOString();
     const date = localDateTime(originalDate);
     setDraftDate(originalDate);
@@ -119,7 +130,7 @@ export function ExpensesTab({
     setShowAdd(true);
   };
 
-  const memberMap = new Map(trip.members.map((m) => [m.id, m]));
+  React.useEffect(() => { if (showAdd) titleField.current?.focus(); }, [showAdd, draftId]);
   const totalMinorInput = parseMinorCurrency(amountMajor);
 
   const participants = selectedIds.filter(isSelectedAndEligible);
@@ -127,24 +138,19 @@ export function ExpensesTab({
     const amount = parseMinorCurrency(exactMajorInputs[id] ?? '');
     return amount === null ? [] : [[id, amount]];
   }));
-  const percentageShares = totalMinorInput === null ? null : allocatePercentages(totalMinorInput, participants, enteredShares);
-  const orderedIds = [...participants].sort();
+  const percentageShares = splitType === 'percentage' && totalMinorInput !== null
+    ? allocatePercentages(totalMinorInput, participants, enteredShares) : null;
   const preview = splitType === 'percentage' ? percentageShares :
-    totalMinorInput === null || !orderedIds.length ? null :
+    totalMinorInput === null ? null :
     splitType === 'exact' ? enteredShares :
-    Object.fromEntries(orderedIds.map((id, index) => [id,
-      Math.floor(totalMinorInput / orderedIds.length) + Number(index < totalMinorInput % orderedIds.length)
-    ]));
-
-  const filtered =
-    selectedCategory === 'all'
-      ? trip.expenses
-      : trip.expenses.filter((e) => e.category === selectedCategory);
+    allocateEqualShares(totalMinorInput, participants);
 
   // Group expenses by calendar date
   const groupedByDate = React.useMemo(() => {
     const map = new Map<string, Expense[]>();
-    const sorted = [...filtered].sort(
+    const sorted = trip.expenses.filter((expense) =>
+      selectedCategory === 'all' || expense.category === selectedCategory
+    ).sort(
       (a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt)
     );
     for (const exp of sorted) {
@@ -154,7 +160,7 @@ export function ExpensesTab({
       map.set(dateKey, list);
     }
     return Array.from(map.entries());
-  }, [filtered]);
+  }, [trip.expenses, selectedCategory]);
 
   const toggleParticipant = (id: string) => {
     setSelectedIds((prev) =>
@@ -166,6 +172,12 @@ export function ExpensesTab({
     setOverrideIds((prev) =>
       prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id]
     );
+  };
+
+  const changeSplitType = (type: SplitType) => {
+    if (type === splitType) return;
+    setSplitType(type);
+    setExactMajorInputs({});
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -183,21 +195,12 @@ export function ExpensesTab({
 
     let exactSharesMinor: Record<string, number> | undefined;
     if (splitType === 'exact') {
-      exactSharesMinor = {};
-      let sum = 0;
-      for (const id of participants) {
-        const share = parseMinorCurrency(exactMajorInputs[id] ?? '');
-        if (share === null || share > totalMinorInput || share > totalMinorInput - sum) {
-          setFormError('Enter exact shares that add up to the expense amount.');
-          return;
-        }
-        exactSharesMinor[id] = share;
-        sum += share;
-      }
-      if (sum !== totalMinorInput) {
+      const shares = allocateExactShares(totalMinorInput, participants, enteredShares);
+      if (!shares) {
         setFormError('Exact shares must add up to the expense amount.');
         return;
       }
+      exactSharesMinor = shares;
     }
 
     if (splitType === 'percentage' && !percentageShares) {
@@ -227,7 +230,7 @@ export function ExpensesTab({
     setBusy(true);
     try {
       await onSaveExpense(expense);
-      setShowAdd(false);
+      closeForm();
     } catch (error) {
       setFormError((error as Error).message);
     } finally {
@@ -241,7 +244,7 @@ export function ExpensesTab({
     setBusy(true);
     try {
       await onDeleteExpense(expense);
-      if (editing?.id === expense.id) setShowAdd(false);
+      if (editing?.id === expense.id) closeForm();
       setDeleting(null);
     } catch (error) {
       setDeleteError((error as Error).message);
@@ -258,13 +261,14 @@ export function ExpensesTab({
           <div className="font-mono text-[11px] uppercase tracking-[0.16em] text-muted">
             Chronological Expense Ledger
           </div>
-          <h1 className="mt-1 font-display text-2xl font-semibold text-olive sm:text-3xl">
+          <h1 ref={heading} tabIndex={-1} className="mt-1 font-display text-2xl font-semibold text-olive sm:text-3xl">
             Receipts &amp; Shared Costs
           </h1>
         </div>
         <Button
           variant="terracotta"
           disabled={!canEdit || busy}
+          aria-expanded={showAdd}
           onClick={() => openForm(null)}
           className="text-xs"
         >
@@ -297,6 +301,7 @@ export function ExpensesTab({
             <button
               key={cat}
               type="button"
+              aria-pressed={selectedCategory === cat}
               onClick={() => setSelectedCategory(cat)}
               className={`rounded-sm border px-3 py-1 font-mono text-[11px] uppercase tracking-wider transition ${
                 selectedCategory === cat
@@ -319,8 +324,9 @@ export function ExpensesTab({
             </h2>
             <button
               type="button"
-              onClick={() => setShowAdd(false)}
-              className="text-muted hover:text-olive"
+              aria-label="Close expense form"
+              onClick={closeForm}
+              className="grid min-h-10 min-w-10 place-items-center text-muted hover:text-olive"
             >
               <X className="h-4 w-4" />
             </button>
@@ -329,10 +335,10 @@ export function ExpensesTab({
           <form onSubmit={handleSubmit} className="mt-4 space-y-5">
             <div className="grid gap-4 sm:grid-cols-3">
               <div className="sm:col-span-2">
-                <label className="mb-1 block font-mono text-[10px] uppercase text-muted">
+                <label htmlFor="expense-title" className="mb-1 block font-mono text-[10px] uppercase text-muted">
                   Expense Title
                 </label>
-                <input
+                <input id="expense-title" ref={titleField}
                   type="text"
                   required
                   value={title}
@@ -343,11 +349,12 @@ export function ExpensesTab({
               </div>
 
               <div>
-                <label className="mb-1 block font-mono text-[10px] uppercase text-muted">
+                <label htmlFor="expense-amount" className="mb-1 block font-mono text-[10px] uppercase text-muted">
                   Amount ({getCurrencySymbol(trip.baseCurrency)})
                 </label>
-                <input
+                <input id="expense-amount"
                   type="number"
+                  inputMode="decimal"
                   step="0.01"
                   min="0.01"
                   required
@@ -359,10 +366,10 @@ export function ExpensesTab({
               </div>
 
               <div>
-                <label className="mb-1 block font-mono text-[10px] uppercase text-muted">
+                <label htmlFor="expense-category" className="mb-1 block font-mono text-[10px] uppercase text-muted">
                   Category
                 </label>
-                <select
+                <select id="expense-category"
                   value={category}
                   onChange={(e) => setCategory(e.target.value as ExpenseCategory)}
                   className="w-full rounded-sm border border-hairline bg-parchment/40 px-3 py-2 text-sm text-olive outline-none focus:border-olive"
@@ -378,10 +385,10 @@ export function ExpensesTab({
               </div>
 
               <div>
-                <label className="mb-1 block font-mono text-[10px] uppercase text-muted">
+                <label htmlFor="expense-paid-by" className="mb-1 block font-mono text-[10px] uppercase text-muted">
                   Paid By
                 </label>
-                <select
+                <select id="expense-paid-by"
                   value={paidById}
                   onChange={(e) => setPaidById(e.target.value)}
                   className="w-full rounded-sm border border-hairline bg-parchment/40 px-3 py-2 text-sm text-olive outline-none focus:border-olive"
@@ -395,11 +402,11 @@ export function ExpensesTab({
               </div>
 
               <div>
-                <label className="mb-1 block font-mono text-[10px] uppercase text-muted">
+                <label htmlFor="expense-date" className="mb-1 block font-mono text-[10px] uppercase text-muted">
                   Date &amp; Time
                 </label>
                 <div className="flex gap-2">
-                  <input
+                  <input id="expense-date"
                     type="datetime-local"
                     value={occurredAt}
                     onChange={(e) => {
@@ -416,13 +423,14 @@ export function ExpensesTab({
 
             {/* Split Type & Fixed Cost Toggle */}
             <div className="flex flex-wrap items-center justify-between gap-4 border-y border-dashed border-hairline py-3">
-              <div className="flex items-center gap-2">
+              <div role="group" aria-label="Split mode" className="flex flex-wrap items-center gap-2">
                 <span className="font-mono text-[11px] uppercase text-muted">
                   Split Mode:
                 </span>
                 <button
                   type="button"
-                  onClick={() => setSplitType('equal')}
+                  aria-pressed={splitType === 'equal'}
+                  onClick={() => changeSplitType('equal')}
                   className={`rounded-sm border px-3 py-1 text-xs font-medium ${
                     splitType === 'equal'
                       ? 'border-olive bg-olive text-paper'
@@ -433,7 +441,8 @@ export function ExpensesTab({
                 </button>
                 <button
                   type="button"
-                  onClick={() => { setSplitType('exact'); if (splitType === 'percentage') setExactMajorInputs({}); }}
+                  aria-pressed={splitType === 'exact'}
+                  onClick={() => changeSplitType('exact')}
                   className={`rounded-sm border px-3 py-1 text-xs font-medium ${
                     splitType === 'exact'
                       ? 'border-olive bg-olive text-paper'
@@ -442,7 +451,7 @@ export function ExpensesTab({
                 >
                   Exact Amounts
                 </button>
-                <Button type="button" variant={splitType === 'percentage' ? 'primary' : 'outline'} onClick={() => { if (splitType !== 'percentage') setExactMajorInputs({}); setSplitType('percentage'); }}>
+                <Button type="button" aria-pressed={splitType === 'percentage'} variant={splitType === 'percentage' ? 'primary' : 'outline'} onClick={() => changeSplitType('percentage')}>
                   Percentage
                 </Button>
               </div>
@@ -460,10 +469,10 @@ export function ExpensesTab({
             </div>
 
             {/* Participant & Eligibility List */}
-            <div>
-              <div className="mb-2 font-mono text-[10px] uppercase tracking-wider text-muted">
+            <fieldset className="min-w-0">
+              <legend className="mb-2 font-mono text-[10px] uppercase tracking-wider text-muted">
                 Participants
-              </div>
+              </legend>
               <div className="mb-2 flex flex-wrap gap-2">
                 <Button type="button" variant="outline" onClick={() => setSelectedIds(trip.members.filter((member) => isSelectedAndEligible(member.id)).map((member) => member.id))}>Select All</Button>
                 <Button type="button" variant="ghost" onClick={() => setSelectedIds([])}>Deselect All</Button>
@@ -497,13 +506,15 @@ export function ExpensesTab({
                       {!eligible && canOverride && (
                         <button
                           type="button"
+                          aria-pressed={overridden}
+                          aria-label={"Override participation for " + m.name}
                           onClick={() => {
                             toggleOverride(m.id);
                             if (!checked) toggleParticipant(m.id);
                           }}
                           className={`rounded-sm border px-2 py-0.5 font-mono text-[10px] ${
                             overridden
-                              ? 'border-terracotta bg-terracotta text-paper'
+                              ? 'border-terracotta-ink bg-terracotta-ink text-paper'
                               : 'border-hairline bg-paper text-muted'
                           }`}
                         >
@@ -514,6 +525,7 @@ export function ExpensesTab({
                       {splitType !== 'equal' && checked && isSelectedAndEligible(m.id) && (
                         <input
                           type="number"
+                          inputMode="decimal"
                           step="0.01"
                           min="0"
                           aria-label={m.name + (splitType === "percentage" ? " percentage" : " exact share")}
@@ -535,7 +547,7 @@ export function ExpensesTab({
                   );
                 })}
               </div>
-            </div>
+            </fieldset>
 
             {formError && (
               <div role="alert" className="flex items-center gap-2 rounded-sm border border-terracotta/50 bg-terracotta/10 px-3 py-2 text-xs text-terracotta-ink">
@@ -548,7 +560,7 @@ export function ExpensesTab({
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setShowAdd(false)}
+                onClick={closeForm}
               >
                 Cancel
               </Button>
@@ -560,7 +572,15 @@ export function ExpensesTab({
         </Card>
       )}
 
-      {deleteError && <p role="alert" className="text-sm text-terracotta-ink">{deleteError}</p>}
+      {!deleting && deleteError && <p role="alert" className="text-sm text-terracotta-ink">{deleteError}</p>}
+      {deleting && <ConfirmDialog title="Delete receipt" description={deleting.title} busy={busy}
+        onDismiss={() => { setDeleting(null); setDeleteError(""); }}>
+        {deleteError && <p role="alert" className="mt-2 text-sm text-terracotta-ink">{deleteError}</p>}
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button variant="outline" disabled={busy} onClick={() => { setDeleting(null); setDeleteError(""); }}>Cancel</Button>
+          <Button variant="terracotta" disabled={busy} onClick={() => void handleDelete(deleting)}>Confirm Delete</Button>
+        </div>
+      </ConfirmDialog>}
       {/* Date-Grouped Expense Ledger */}
       {groupedByDate.length === 0 ? (
         <Card className="p-10 text-center">
@@ -657,21 +677,13 @@ export function ExpensesTab({
 
                       {canEdit && canEditExisting && (
                         <div className="flex flex-wrap justify-end gap-2 px-5 pb-3">
-                          {deleting?.id === exp.id ? (
-                            <>
-                              <Button variant="ghost" disabled={busy} onClick={() => setDeleting(null)}>Cancel</Button>
-                              <Button variant="terracotta" disabled={busy} onClick={() => void handleDelete(deleting)}>Confirm Delete</Button>
-                            </>
-                          ) : (
-                            <>
-                              <Button variant="ghost" disabled={busy} onClick={() => { openForm(exp); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
+                              <Button variant="ghost" disabled={busy} onClick={() => openForm(exp)}>
                                 <Pencil className="h-3.5 w-3.5" /> Edit
                               </Button>
-                              <Button variant="ghost" disabled={busy} onClick={() => setDeleting(exp)}>
+                              <Button variant="ghost" disabled={busy} aria-label={"Delete " + exp.title} onClick={() => { setDeleteError(""); setDeleting(exp); }}>
                                 <Trash2 className="h-3.5 w-3.5" /> Delete
                               </Button>
-                            </>
-                          )}
+
                         </div>
                       )}
                       {/* Receipt Share Strip */}

@@ -126,9 +126,9 @@ export function AuthScreens({
 
         <div className="space-y-5">
           <CompassMotif className="h-8 w-8 text-sand" />
-          <h1 className="font-display text-3xl font-semibold leading-tight text-paper">
+          <p className="font-display text-3xl font-semibold leading-tight text-paper">
             One shared ledger from first station to final settlement.
-          </h1>
+          </p>
           <p className="text-sm leading-relaxed text-paper/80">
             Carry your itinerary, ticket passes, and group receipts in one
             persistent Supabase-backed ledger.
@@ -154,7 +154,7 @@ export function AuthScreens({
       </div>
 
       {/* Right Editorial Form */}
-      <div className="flex min-h-screen flex-col justify-center px-4 py-10 sm:px-6 lg:col-span-7 lg:px-16">
+      <main className="flex min-h-screen flex-col justify-center px-4 py-10 sm:px-6 lg:col-span-7 lg:px-16">
         <div className="mx-auto w-full max-w-md space-y-6">
           <div className="flex items-center justify-between lg:hidden">
             <button
@@ -174,9 +174,9 @@ export function AuthScreens({
                 ? 'Supabase Auth Connected'
                 : 'Supabase Env Missing'}
             </Badge>
-            <h2 className="font-display text-3xl font-semibold text-olive">
+            <h1 className="font-display text-3xl font-semibold text-olive">
               {mode === 'login' ? 'Sign in to your journal' : 'Create your traveller account'}
-            </h2>
+            </h1>
             <p className="text-sm text-muted">
               {mode === 'login'
                 ? 'Access your itineraries, receipts, and settlement plans.'
@@ -198,12 +198,14 @@ export function AuthScreens({
             <form onSubmit={handleSubmit} className="space-y-4">
               {mode === 'signup' && (
                 <div>
-                  <label className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-muted">
+                  <label htmlFor="auth-name" className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-muted">
                     Full Name
                   </label>
                   <div className="relative">
                     <User className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted" />
                     <input
+                      id="auth-name"
+                      autoComplete="name"
                       type="text"
                       required
                       value={name}
@@ -216,12 +218,14 @@ export function AuthScreens({
               )}
 
               <div>
-                <label className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-muted">
+                <label htmlFor="auth-email" className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-muted">
                   Email Address
                 </label>
                 <div className="relative">
                   <Mail className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted" />
                   <input
+                    id="auth-email"
+                    autoComplete="email"
                     type="email"
                     required
                     value={email}
@@ -233,12 +237,14 @@ export function AuthScreens({
               </div>
 
               <div>
-                <label className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-muted">
+                <label htmlFor="auth-password" className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-muted">
                   Password
                 </label>
                 <div className="relative">
                   <Lock className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted" />
                   <input
+                    id="auth-password"
+                    autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                     type="password"
                     required
                     minLength={6}
@@ -258,7 +264,7 @@ export function AuthScreens({
               )}
 
               {confirmationMsg && (
-                <div className="flex items-start gap-2 rounded-sm border border-sage bg-sage/15 px-3 py-2.5 text-xs text-olive">
+                <div role="status" className="flex items-start gap-2 rounded-sm border border-sage bg-sage/15 px-3 py-2.5 text-xs text-olive">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-olive" />
                   <span>{confirmationMsg}</span>
                 </div>
@@ -328,7 +334,7 @@ export function AuthScreens({
             )}
           </p>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

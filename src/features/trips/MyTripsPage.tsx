@@ -256,10 +256,10 @@ export function MyTripsPage({
               className="mt-4 grid gap-4 sm:grid-cols-3 sm:items-end"
             >
               <div>
-                <label className="mb-1 block font-mono text-[11px] uppercase text-muted">
+                <label htmlFor="archive-invite-pass-code" className="mb-1 block font-mono text-[11px] uppercase text-muted">
                   Invite Pass Code
                 </label>
-                <input
+                <input id="archive-invite-pass-code"
                   type="text"
                   required
                   value={joinCode}
@@ -269,10 +269,10 @@ export function MyTripsPage({
                 />
               </div>
               <div>
-                <label className="mb-1 block font-mono text-[11px] uppercase text-muted">
+                <label htmlFor="archive-your-name" className="mb-1 block font-mono text-[11px] uppercase text-muted">
                   Your Name
                 </label>
-                <input
+                <input id="archive-your-name"
                   type="text"
                   required
                   readOnly={Boolean(profileName)}
@@ -311,10 +311,10 @@ export function MyTripsPage({
             </div>
             <form onSubmit={handleCreate} className="mt-4 grid gap-4 sm:grid-cols-3">
               <div className="sm:col-span-2">
-                <label className="mb-1 block font-mono text-[11px] uppercase text-muted">
+                <label htmlFor="archive-trip-title" className="mb-1 block font-mono text-[11px] uppercase text-muted">
                   Trip Title
                 </label>
-                <input
+                <input id="archive-trip-title"
                   type="text"
                   required
                   value={name}
@@ -324,10 +324,10 @@ export function MyTripsPage({
                 />
               </div>
               <div>
-                <label className="mb-1 block font-mono text-[11px] uppercase text-muted">
+                <label htmlFor="archive-organiser-name" className="mb-1 block font-mono text-[11px] uppercase text-muted">
                   Organiser Name
                 </label>
-                <input
+                <input id="archive-organiser-name"
                   type="text"
                   required
                   readOnly={Boolean(profileName)}
@@ -338,10 +338,10 @@ export function MyTripsPage({
                 />
               </div>
               <div>
-                <label className="mb-1 block font-mono text-[11px] uppercase text-muted">
+                <label htmlFor="archive-origin" className="mb-1 block font-mono text-[11px] uppercase text-muted">
                   Origin
                 </label>
-                <input
+                <input id="archive-origin"
                   type="text"
                   required
                   value={origin}
@@ -351,10 +351,10 @@ export function MyTripsPage({
                 />
               </div>
               <div>
-                <label className="mb-1 block font-mono text-[11px] uppercase text-muted">
+                <label htmlFor="archive-destination" className="mb-1 block font-mono text-[11px] uppercase text-muted">
                   Destination
                 </label>
-                <input
+                <input id="archive-destination"
                   type="text"
                   required
                   value={destination}
@@ -364,10 +364,10 @@ export function MyTripsPage({
                 />
               </div>
               <div>
-                <label className="mb-1 block font-mono text-[11px] uppercase text-muted">
+                <label htmlFor="archive-currency" className="mb-1 block font-mono text-[11px] uppercase text-muted">
                   Currency
                 </label>
-                <select
+                <select id="archive-currency"
                   value={currency}
                   onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
                   className="w-full rounded-sm border border-hairline bg-parchment/40 px-3 py-2 font-mono text-sm text-olive outline-none focus:border-olive"
@@ -379,10 +379,10 @@ export function MyTripsPage({
                 </select>
               </div>
               <div>
-                <label className="mb-1 block font-mono text-[11px] uppercase text-muted">
+                <label htmlFor="archive-start-date" className="mb-1 block font-mono text-[11px] uppercase text-muted">
                   Start Date
                 </label>
-                <input
+                <input id="archive-start-date"
                   type="date"
                   required
                   value={startDate}
@@ -394,10 +394,10 @@ export function MyTripsPage({
                 />
               </div>
               <div>
-                <label className="mb-1 block font-mono text-[11px] uppercase text-muted">
+                <label htmlFor="archive-end-date" className="mb-1 block font-mono text-[11px] uppercase text-muted">
                   End Date
                 </label>
-                <input
+                <input id="archive-end-date"
                   type="date"
                   required
                   min={startDate}

@@ -1,5 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { TravellerRecap } from './TravellerRecap';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
+import { SpendingTable } from './SpendingTable';
+import { summarizeSpending } from '../../domain/spending';
 import {
   Bar,
   BarChart,
@@ -50,8 +53,6 @@ export function SettlementTab({
   const [recording, setRecording] = useState(false);
   const [paymentError, setPaymentError] = useState('');
   const [pending, setPending] = useState<{ transfer: SettlementTransfer; id: string; revision?: number } | null>(null);
-  const confirmation = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (pending) confirmation.current?.focus(); }, [pending]);
   const record = async () => {
     if (!pending || recording) return;
     setRecording(true);
@@ -65,39 +66,16 @@ export function SettlementTab({
       setRecording(false);
     }
   };
-  const balances = computeMemberBalances(trip.members, trip.expenses, trip.settlements);
-  const transfers = computeSimplifiedSettlement(balances);
-  const memberMap = new Map(trip.members.map((m) => [m.id, m]));
-
-  const totalMinor = trip.expenses.reduce((sum, e) => sum + e.amountMinor, 0);
-  const avgPerPersonMinor =
-    trip.members.length > 0 ? Math.round(totalMinor / trip.members.length) : 0;
-
-  const categoryTotals = new Map<string, number>();
-  for (const e of trip.expenses) {
-    categoryTotals.set(
-      e.category,
-      (categoryTotals.get(e.category) ?? 0) + e.amountMinor
-    );
-  }
-  const categoryData = Array.from(categoryTotals.entries()).map(
-    ([category, minor]) => ({
-      category: category.charAt(0).toUpperCase() + category.slice(1),
-      rawCategory: category,
-      amount: Number((minor / 100).toFixed(2)),
-    })
-  );
-
-  const dayTotals = new Map<number, number>();
-  for (const e of trip.expenses) {
-    dayTotals.set(e.dayNumber, (dayTotals.get(e.dayNumber) ?? 0) + e.amountMinor);
-  }
-  const dayData = Array.from(dayTotals.entries())
-    .sort((a, b) => a[0] - b[0])
-    .map(([day, minor]) => ({
-      day: `Day ${day}`,
-      amount: Number((minor / 100).toFixed(2)),
-    }));
+  const balances = useMemo(() => computeMemberBalances(trip.members, trip.expenses, trip.settlements), [trip.members, trip.expenses, trip.settlements]);
+  const transfers = useMemo(() => computeSimplifiedSettlement(balances), [balances]);
+  const memberMap = useMemo(() => new Map(trip.members.map((member) => [member.id, member])), [trip.members]);
+  const spending = useMemo(() => summarizeSpending(trip.expenses, trip.members), [trip.expenses, trip.members]);
+  const totalMinor = spending.total;
+  const avgPerPersonMinor = trip.members.length ? Math.round(totalMinor / trip.members.length) : 0;
+  const categoryData = spending.categories.map(([category, minor]) => ({
+    label: category.charAt(0).toUpperCase() + category.slice(1), rawCategory: category, minor, amount: minor / 100,
+  }));
+  const dayData = spending.days.map(([day, minor]) => ({ label: "Day " + day, minor, amount: minor / 100 }));
 
   const isCompleted = trip.status === 'completed';
 
@@ -179,14 +157,14 @@ export function SettlementTab({
           <h2 className="font-display text-lg font-semibold text-olive">
             Individual Contributions vs. Actual Consumption
           </h2>
-          <div className="mt-4 overflow-x-auto">
+          <div className="mt-4 overflow-x-auto" tabIndex={0} role="region" aria-label="Individual spending and contributions">
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-hairline font-mono text-[11px] uppercase tracking-wider text-muted">
-                  <th className="py-2.5 pr-4">Traveller</th>
-                  <th className="py-2.5 px-4 text-right">Paid Out</th>
-                  <th className="py-2.5 px-4 text-right">Consumed Share</th>
-                  <th className="py-2.5 pl-4 text-right">Net Position</th>
+                  <th scope="col" className="py-2.5 pr-4">Traveller</th>
+                  <th scope="col" className="py-2.5 px-4 text-right">Paid Out</th>
+                  <th scope="col" className="py-2.5 px-4 text-right">Consumed Share</th>
+                  <th scope="col" className="py-2.5 pl-4 text-right">Net Position</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-hairline">
@@ -195,7 +173,7 @@ export function SettlementTab({
                   if (!m) return null;
                   return (
                     <tr key={b.memberId}>
-                      <td className="py-3 pr-4">
+                      <th scope="row" className="py-3 pr-4">
                         <div className="flex items-center gap-2.5">
                           <MemberAvatar
                             initials={m.initials}
@@ -206,7 +184,7 @@ export function SettlementTab({
                             {m.name}
                           </span>
                         </div>
-                      </td>
+                      </th>
                       <td className="py-3 px-4 text-right font-mono tabular-nums text-olive">
                         {formatMinorCurrency(b.paidMinor, trip.baseCurrency)}
                       </td>
@@ -265,7 +243,7 @@ export function SettlementTab({
                     <span className="font-medium text-olive">
                       {from.name.split(' ')[0]}
                     </span>
-                    <ArrowRight className="h-3.5 w-3.5 text-terracotta" />
+                    <span className="sr-only"> pays </span><ArrowRight aria-hidden="true" className="h-3.5 w-3.5 text-terracotta" />
                     <MemberAvatar
                       initials={to.initials}
                       color={to.accentColor}
@@ -279,7 +257,7 @@ export function SettlementTab({
                     {formatMinorCurrency(t.amountMinor, trip.baseCurrency)}
                   </span>
                   {canPay && (canManage || memberId === t.fromMemberId) && (
-                    <Button variant="outline" disabled={recording} onClick={() => {
+                    <Button variant="outline" aria-label={"Mark payment from " + from.name + " to " + to.name + " as paid"} disabled={recording} onClick={() => {
                       setPaymentError('');
                       setPending({ transfer: t, id: crypto.randomUUID(), revision: trip.ledgerRevision });
                     }}>Mark as Paid</Button>
@@ -297,14 +275,15 @@ export function SettlementTab({
         </div>
       </Card>
 
-      {pending && <div ref={confirmation} tabIndex={-1}><Card className="p-4">
-        <p className="mb-3 text-sm">{memberMap.get(pending.transfer.fromMemberId)?.name} paid {memberMap.get(pending.transfer.toMemberId)?.name} {formatMinorCurrency(pending.transfer.amountMinor, trip.baseCurrency)}.</p>
-        <div className="flex flex-wrap gap-2">
+      {pending && <ConfirmDialog title="Record settlement payment" busy={recording}
+        onDismiss={() => setPending(null)} description={<>{memberMap.get(pending.transfer.fromMemberId)?.name} paid {memberMap.get(pending.transfer.toMemberId)?.name} {formatMinorCurrency(pending.transfer.amountMinor, trip.baseCurrency)}.</>}>
+
+        <div className="mt-4 flex flex-wrap gap-2">
           <Button variant="outline" disabled={recording} onClick={() => { setPending(null); setPaymentError(''); }}>Cancel</Button>
           <Button variant="terracotta" disabled={recording || !canPay} onClick={() => void record()}>{recording ? 'Recording?' : 'Confirm Payment'}</Button>
         </div>
         {paymentError && <p role="alert" className="mt-2 text-sm text-terracotta-ink">{paymentError}</p>}
-      </Card></div>}
+      </ConfirmDialog>}
       <Card className="p-5">
         <h2 className="font-display text-lg">Settlement History</h2>
         {!(trip.settlements?.length) ? <p className="mt-2 text-sm text-muted">No payments recorded.</p> :
@@ -316,7 +295,7 @@ export function SettlementTab({
               </li>)}
           </ul>}
       </Card>
-      <div id="journey-personal" className="scroll-mt-20"><TravellerRecap trip={trip} memberId={memberId} /></div>
+      <div id="journey-personal" className="scroll-mt-20"><TravellerRecap trip={trip} memberId={memberId} balances={balances} spending={spending} /></div>
 
       {/* Earthy-Palette Recharts Analytics */}
       <div id="journey-breakdown" className="scroll-mt-20 grid gap-6 lg:grid-cols-2">
@@ -324,11 +303,11 @@ export function SettlementTab({
           <h3 className="font-display text-base font-semibold text-olive">
             Category-Wise Breakdown ({trip.baseCurrency})
           </h3>
-          <div className="mt-4 h-64 w-full">
+          <div aria-hidden="true" className="mt-4 h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={categoryData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#D8CDBB" />
-                <XAxis dataKey="category" tick={{ fontSize: 11, fill: '#756B5C' }} />
+                <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#756B5C' }} />
                 <YAxis tick={{ fontSize: 11, fill: '#756B5C' }} />
                 <Tooltip />
                 <Bar dataKey="amount" radius={[2, 2, 0, 0]}>
@@ -344,17 +323,18 @@ export function SettlementTab({
               </BarChart>
             </ResponsiveContainer>
           </div>
+          <SpendingTable title="Category-wise spending" dimension="Category" rows={categoryData} currency={trip.baseCurrency} />
         </Card>
 
         <Card className="p-5">
           <h3 className="font-display text-base font-semibold text-olive">
             Day-Wise Spending Trend ({trip.baseCurrency})
           </h3>
-          <div className="mt-4 h-64 w-full">
+          <div aria-hidden="true" className="mt-4 h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={dayData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#D8CDBB" />
-                <XAxis dataKey="day" tick={{ fontSize: 11, fill: '#756B5C' }} />
+                <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#756B5C' }} />
                 <YAxis tick={{ fontSize: 11, fill: '#756B5C' }} />
                 <Tooltip />
                 <Legend />
@@ -367,6 +347,7 @@ export function SettlementTab({
               </BarChart>
             </ResponsiveContainer>
           </div>
+          <SpendingTable title="Daily spending" dimension="Day" rows={dayData} currency={trip.baseCurrency} />
         </Card>
       </div>
     </div>

@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { Settings } from 'lucide-react';
 import { Button, Card } from '../../components/ui/Primitives';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { computeMemberBalances } from '../../domain/balances';
 import { formatMinorCurrency } from '../../domain/money';
 import type { TripManagementAction } from '../../services/tripService';
@@ -31,19 +32,14 @@ export function TripManagement({
   const [target, setTarget] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const dialog = useRef<HTMLDialogElement>(null);
   const archived = Boolean(trip.archivedAt);
   const owner = trip.members.find((member) => member.userId && member.userId === trip.ownerId);
   const candidates = trip.members.filter((member) => member.status === 'active' && member.userId && member.userId !== trip.ownerId);
-  const balances = computeMemberBalances(trip.members, trip.expenses, trip.settlements);
+  const balances = useMemo(() => computeMemberBalances(trip.members, trip.expenses, trip.settlements), [trip.members, trip.expenses, trip.settlements]);
   const outstanding = balances.reduce((sum, balance) => sum + Math.max(balance.netMinor, 0), 0);
   const ownBalance = balances.find((balance) => balance.memberId === memberId)?.netMinor ?? 0;
   const blockedByDrafts = confirm && ['archive', 'leave', 'delete'].includes(confirm.action) && pendingCount > 0;
   const blockedByBalance = confirm?.action === 'leave' && ownBalance !== 0;
-
-  useEffect(() => {
-    if (confirm && dialog.current && !dialog.current.open) dialog.current.showModal();
-  }, [confirm]);
 
   const run = async (operation: () => Promise<void>, onSuccess: () => void) => {
     if (!connected || busy) return;
@@ -132,17 +128,16 @@ export function TripManagement({
       </form>}
       {!confirm && error && <p role="alert" className="text-sm text-terracotta-ink">{error}</p>}
     </Card>}
-    {confirm && <dialog ref={dialog} aria-labelledby="trip-action-title" className="m-auto w-[calc(100%-2rem)] max-w-md rounded-md border border-hairline bg-paper p-5 text-olive shadow-paper backdrop:bg-olive/55"
-      onCancel={(event) => { event.preventDefault(); if (!busy) close(); }}>
-      <h2 id="trip-action-title" className="font-display text-xl">{labels[confirm.action]}</h2>
-      <p className="mt-2 text-sm"><strong className="break-words">{trip.name}</strong></p>
-      <p className="mt-2 text-sm text-muted">
+    {confirm && <ConfirmDialog title={labels[confirm.action]} busy={busy} onDismiss={close} description={<>
+      <strong className="block break-words">{trip.name}</strong>
+      <span className="mt-2 block text-muted">
         {confirm.action === 'delete' && 'This permanently deletes the trip for every member, including receipts, splits, payments, invitations, and itinerary. It cannot be undone.'}
         {confirm.action === 'leave' && 'The trip will leave your dashboard. Your past expenses and payments stay in the ledger.'}
         {confirm.action === 'archive' && 'The trip moves to Archived Trips and stays read-only. Spending insights and Trip Wrapped remain available.'}
         {confirm.action === 'restore' && 'The trip returns to Active Trips as a completed trip.'}
         {confirm.action === 'transfer' && 'The selected traveller becomes the owner. You remain in the trip.'}
-      </p>
+      </span>
+    </>}>
       {confirm.action === 'delete' && <p className="mt-2 text-sm text-terracotta-ink">
         {outstanding > 0 ? 'Outstanding balances total ' + formatMinorCurrency(outstanding, trip.baseCurrency) + '. Deletion removes these records.' : 'No outstanding balances.'}
       </p>}
@@ -165,6 +160,6 @@ export function TripManagement({
           {busy ? 'Saving?' : labels[confirm.action]}
         </Button>
       </div>
-    </dialog>}
+    </ConfirmDialog>}
   </div>;
 }

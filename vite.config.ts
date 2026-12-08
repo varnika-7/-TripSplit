@@ -6,7 +6,6 @@ export default defineConfig({
     react(),
     {
       name: 'tripsplit-offline-shell',
-      apply: 'build',
       configResolved(config) {
         for (const [name, value] of Object.entries(config.env)) {
           if (!name.startsWith('VITE_') || typeof value !== 'string') continue;

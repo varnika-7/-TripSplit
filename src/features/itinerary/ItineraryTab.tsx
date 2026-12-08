@@ -1,6 +1,4 @@
 import React from 'react';
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
 import {
   ArrowDown,
   ArrowUp,
@@ -35,77 +33,7 @@ const MODE_OPTIONS: {
   { value: 'walking', label: 'Walking', icon: Footprints },
 ];
 
-function RouteMapPanel({ stops }: { stops: RouteStop[] }) {
-  const containerRef = React.useRef<HTMLDivElement | null>(null);
-  const [mapError, setMapError] = React.useState(false);
-
-  React.useEffect(() => {
-    const el = containerRef.current;
-    if (!el || mapError) return;
-
-    let map: L.Map | undefined;
-    try {
-      map = L.map(el, { scrollWheelZoom: false });
-      const tileLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap contributors',
-        maxZoom: 18,
-      }).addTo(map);
-
-      tileLayer.once('tileerror', () => setMapError(true));
-      const locatedStops = stops.filter((stop) => stop.lat !== 0 || stop.lng !== 0);
-      const coords: [number, number][] = locatedStops.map((s) => [s.lat, s.lng]);
-      if (coords.length > 1) {
-        L.polyline(coords, {
-          color: '#B96343',
-          weight: 3,
-          opacity: 0.9,
-          dashArray: '6 6',
-        }).addTo(map);
-      }
-
-      locatedStops.forEach((stop) => {
-        const popup = document.createElement('span');
-        popup.textContent = `${stop.orderIndex + 1}. ${stop.name} ? ${stop.durationLabel}`;
-        L.circleMarker([stop.lat, stop.lng], {
-          radius: stop.isOrigin || stop.isDestination ? 7 : 5,
-          fillColor: stop.isOrigin || stop.isDestination ? '#343F2E' : '#B96343',
-          color: '#FFFDF6',
-          weight: 2,
-          fillOpacity: 1,
-        })
-          .bindPopup(popup)
-          .addTo(map!);
-      });
-
-      if (coords.length === 1) map.setView(coords[0], 10);
-      else if (coords.length > 1) {
-        map.fitBounds(L.latLngBounds(coords), { padding: [28, 28] });
-      }
-
-      return () => {
-        map?.remove();
-      };
-    } catch {
-      map?.remove();
-      setMapError(true);
-    }
-  }, [stops, mapError]);
-
-  if (mapError || stops.every((stop) => stop.lat === 0 && stop.lng === 0)) {
-    return (
-      <div className="flex h-64 items-center justify-center rounded-sm border border-hairline bg-parchment p-6 text-center text-xs text-muted">
-        {mapError ? 'Map tiles are unavailable.' : 'Add coordinates to a stop to show it on the map.'}
-      </div>
-    );
-  }
-
-  return (
-    <div
-      ref={containerRef}
-      className="z-0 h-72 w-full rounded-sm border border-hairline"
-    />
-  );
-}
+const RouteMapPanel = React.lazy(() => import('./RouteMapPanel'));
 
 export function ItineraryTab({
   trip,
@@ -118,6 +46,8 @@ export function ItineraryTab({
   canChangeEndpoints?: boolean;
   onUpdateRoute: (stops: RouteStop[], legs: RouteLeg[], version: number | undefined) => Promise<void>;
 }) {
+  const stopNameField = React.useRef<HTMLInputElement>(null);
+  const formTrigger = React.useRef<HTMLElement>();
   const [showAddForm, setShowAddForm] = React.useState(false);
   const [insertAfterIndex, setInsertAfterIndex] = React.useState<number>(
     Math.max(0, trip.stops.length - 2)
@@ -139,6 +69,12 @@ export function ItineraryTab({
   const [error, setError] = React.useState('');
   const [saving, setSaving] = React.useState(false);
   const [formVersion, setFormVersion] = React.useState(trip.routeVersion);
+
+  React.useEffect(() => { if (showAddForm) stopNameField.current?.focus(); }, [showAddForm, editingStopId, insertAfterIndex]);
+  const closeForm = () => {
+    setShowAddForm(false);
+    formTrigger.current?.focus();
+  };
 
   const saveRoute = async (stops: RouteStop[], legs: RouteLeg[], version = trip.routeVersion) => {
     if (saving || !canEdit) return false;
@@ -167,6 +103,7 @@ export function ItineraryTab({
     setStopRegion('');
     setDurationLabel('1 Night');
     setNotes('');
+    if (!showAddForm && document.activeElement instanceof HTMLElement) formTrigger.current = document.activeElement;
     setShowAddForm(true);
   };
 
@@ -181,6 +118,7 @@ export function ItineraryTab({
     setDepartureAt(localDateTime(stop.departureAt));
     setDurationLabel(stop.durationLabel);
     setNotes(stop.notes);
+    if (!showAddForm && document.activeElement instanceof HTMLElement) formTrigger.current = document.activeElement;
     setShowAddForm(true);
   };
 
@@ -235,7 +173,7 @@ export function ItineraryTab({
       );
       if (!await saveRoute(stops, legs, formVersion)) return;
     }
-    setShowAddForm(false);
+    closeForm();
     setEditingStopId(null);
   };
 
@@ -273,6 +211,7 @@ export function ItineraryTab({
         <Button
           variant="terracotta"
           disabled={!canEdit || saving}
+          aria-expanded={showAddForm}
           onClick={() => openInsertForm(Math.max(0, trip.stops.length - 2))}
           className="text-xs"
         >
@@ -290,18 +229,19 @@ export function ItineraryTab({
             </h2>
             <button
               type="button"
-              onClick={() => setShowAddForm(false)}
-              className="text-muted hover:text-olive"
+              aria-label="Close stop form"
+              onClick={closeForm}
+              className="grid min-h-10 min-w-10 place-items-center text-muted hover:text-olive"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
           <form onSubmit={handleSaveStop} className="mt-4 grid gap-4 sm:grid-cols-3">
             <div>
-              <label className="mb-1 block font-mono text-[10px] uppercase text-muted">
+              <label htmlFor="stop-location-name" className="mb-1 block font-mono text-[10px] uppercase text-muted">
                 Location Name
               </label>
-              <input
+              <input id="stop-location-name" ref={stopNameField}
                 type="text"
                 required
                 value={stopName}
@@ -312,10 +252,10 @@ export function ItineraryTab({
               />
             </div>
             <div>
-              <label className="mb-1 block font-mono text-[10px] uppercase text-muted">
+              <label htmlFor="stop-region-state" className="mb-1 block font-mono text-[10px] uppercase text-muted">
                 Region / State
               </label>
-              <input
+              <input id="stop-region-state"
                 type="text"
                 value={stopRegion}
                 onChange={(e) => setStopRegion(e.target.value)}
@@ -324,10 +264,10 @@ export function ItineraryTab({
               />
             </div>
             <div>
-              <label className="mb-1 block font-mono text-[10px] uppercase text-muted">
+              <label htmlFor="stop-duration-of-stay" className="mb-1 block font-mono text-[10px] uppercase text-muted">
                 Duration of Stay
               </label>
-              <input
+              <input id="stop-duration-of-stay"
                 type="text"
                 value={durationLabel}
                 onChange={(e) => setDurationLabel(e.target.value)}
@@ -336,10 +276,10 @@ export function ItineraryTab({
               />
             </div>
             <div>
-              <label className="mb-1 block font-mono text-[10px] uppercase text-muted">
+              <label htmlFor="stop-arrival" className="mb-1 block font-mono text-[10px] uppercase text-muted">
                 Arrival
               </label>
-              <input
+              <input id="stop-arrival"
                 type="datetime-local"
                 value={arrivalAt}
                 onChange={(e) => setArrivalAt(e.target.value)}
@@ -347,10 +287,10 @@ export function ItineraryTab({
               />
             </div>
             <div>
-              <label className="mb-1 block font-mono text-[10px] uppercase text-muted">
+              <label htmlFor="stop-departure" className="mb-1 block font-mono text-[10px] uppercase text-muted">
                 Departure
               </label>
-              <input
+              <input id="stop-departure"
                 type="datetime-local"
                 value={departureAt}
                 onChange={(e) => setDepartureAt(e.target.value)}
@@ -359,10 +299,10 @@ export function ItineraryTab({
             </div>
             {!editingStopId && (
               <div>
-                <label className="mb-1 block font-mono text-[10px] uppercase text-muted">
+                <label htmlFor="stop-insert-position" className="mb-1 block font-mono text-[10px] uppercase text-muted">
                   Insert Position
                 </label>
-                <select
+                <select id="stop-insert-position"
                   value={insertAfterIndex}
                   onChange={(e) => setInsertAfterIndex(Number(e.target.value))}
                   className="w-full rounded-sm border border-hairline bg-parchment/40 px-3 py-2 text-sm text-olive outline-none focus:border-olive"
@@ -377,10 +317,10 @@ export function ItineraryTab({
             )}
             {!editingStopId && (
               <div>
-                <label className="mb-1 block font-mono text-[10px] uppercase text-muted">
+                <label htmlFor="stop-travel-mode-to-stop" className="mb-1 block font-mono text-[10px] uppercase text-muted">
                   Travel Mode to Stop
                 </label>
-                <select
+                <select id="stop-travel-mode-to-stop"
                   value={incomingMode}
                   onChange={(e) => setIncomingMode(e.target.value as TravelMode)}
                   className="w-full rounded-sm border border-hairline bg-parchment/40 px-3 py-2 text-sm text-olive outline-none focus:border-olive"
@@ -406,10 +346,10 @@ export function ItineraryTab({
               </label>
             </div>
             <div className="sm:col-span-2">
-              <label className="mb-1 block font-mono text-[10px] uppercase text-muted">
+              <label htmlFor="stop-journal-notes" className="mb-1 block font-mono text-[10px] uppercase text-muted">
                 Journal Notes
               </label>
-              <input
+              <input id="stop-journal-notes"
                 type="text"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
@@ -475,7 +415,7 @@ export function ItineraryTab({
                         type="button"
                         onClick={() => handleMove(stop.id, 'up')}
                         disabled={!canEdit || saving || idx === 0 || (!canChangeEndpoints && (idx === 1 || Boolean(stop.isDestination)))}
-                        title="Move stop earlier"
+                        aria-label={'Move ' + stop.name + ' earlier'}
                         className="rounded-sm border border-hairline p-1.5 text-muted hover:text-olive disabled:opacity-30"
                       >
                         <ArrowUp className="h-3.5 w-3.5" />
@@ -484,7 +424,7 @@ export function ItineraryTab({
                         type="button"
                         onClick={() => handleMove(stop.id, 'down')}
                         disabled={!canEdit || saving || idx === trip.stops.length - 1 || (!canChangeEndpoints && (idx === trip.stops.length - 2 || Boolean(stop.isOrigin)))}
-                        title="Move stop later"
+                        aria-label={'Move ' + stop.name + ' later'}
                         className="rounded-sm border border-hairline p-1.5 text-muted hover:text-olive disabled:opacity-30"
                       >
                         <ArrowDown className="h-3.5 w-3.5" />
@@ -493,7 +433,7 @@ export function ItineraryTab({
                         type="button"
                         disabled={!canEdit || saving}
                         onClick={() => openEditForm(stop)}
-                        title="Edit stop"
+                        aria-label={'Edit ' + stop.name}
                         className="rounded-sm border border-hairline p-1.5 text-muted hover:text-olive"
                       >
                         <Pencil className="h-3.5 w-3.5" />
@@ -503,7 +443,7 @@ export function ItineraryTab({
                           type="button"
                           disabled={!canEdit || saving}
                           onClick={() => handleDelete(stop.id)}
-                          title="Remove stop"
+                          aria-label={'Remove ' + stop.name}
                           className="rounded-sm border border-hairline p-1.5 text-muted hover:border-terracotta hover:text-terracotta-ink"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -546,7 +486,7 @@ export function ItineraryTab({
                     <div className="flex flex-wrap items-center gap-2 rounded-sm border border-hairline bg-paper px-3 py-1.5 text-xs">
                       <LegIcon className="h-4 w-4 text-terracotta" />
                       <select
-                        aria-label="Travel mode"
+                        aria-label={'Travel mode from ' + stop.name + ' to ' + trip.stops[idx + 1]?.name}
                         disabled={!canEdit || saving}
                         value={nextLeg.mode}
                         onChange={(e) =>
@@ -598,11 +538,24 @@ export function ItineraryTab({
                 OpenStreetMap
               </span>
             </div>
-            <RouteMapPanel stops={trip.stops} />
-            <p className="text-xs leading-relaxed text-muted">
-              Stop sequence and coordinates update automatically as you insert,
-              reorder, or remove stops.
-            </p>
+            {trip.stops.some((stop) => stop.lat !== 0 || stop.lng !== 0) ? (
+              <React.Suspense fallback={<p role="status" className="text-sm text-muted">Loading route map…</p>}>
+                <RouteMapPanel stops={trip.stops} />
+              </React.Suspense>
+            ) : <p className="text-sm text-muted">Add coordinates to show stops on the map.</p>}
+            <details className="text-sm text-olive">
+              <summary className="cursor-pointer py-2 underline underline-offset-4">View route as text</summary>
+              <ol className="list-decimal space-y-2 pl-5">
+                {trip.stops.map((stop, index) => {
+                  const next = trip.stops[index + 1];
+                  const leg = next && trip.legs.find((leg) => leg.fromStopId === stop.id && leg.toStopId === next.id);
+                  return <li key={stop.id}>
+                    <strong>{stop.name}</strong> {stop.region && <span>({stop.region})</span>}
+                    {leg && <span className="block text-muted">{MODE_OPTIONS.find(({ value }) => value === leg.mode)?.label} to {next.name}</span>}
+                  </li>;
+                })}
+              </ol>
+            </details>
           </Card>
         </div>
       </div>

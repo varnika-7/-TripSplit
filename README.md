@@ -60,7 +60,7 @@ New receipts are saved locally and synchronized when connectivity returns, makin
 | Digital Travel Passes | Create and organize your trips |
 | Collaborative Trips | Invite friends through links or pass codes |
 | Shared Expense Ledger | Record and manage group expenses |
-| Flexible Splitting | Equal and exact-amount expense splitting |
+| Flexible Splitting | Equal, exact-amount and percentage expense splitting |
 | Smart Settlements | Simplified payment instructions and settlement history |
 | Journey Summary | Personal spending insights and Trip Wrapped |
 | Travel Itinerary | Organize destinations and transport segments |
@@ -83,6 +83,10 @@ Every trip is designed to feel like a journey worth remembering, not just anothe
 Explore the built-in Rajasthan trip demo directly from the cover page.
 
 No account is required to experience the demo. Changes made in demo mode remain local to the session.
+
+![Rajasthan Heritage Circuit journal with a boarding pass, traveller balances and route timeline](docs/rajasthan-journal.png)
+
+<img src="docs/rajasthan-itinerary-mobile.png" alt="Mobile Rajasthan itinerary editor with labelled stop fields and a visible focus indicator" width="320">
 
 ---
 
@@ -115,7 +119,7 @@ No account is required to experience the demo. Changes made in demo mode remain 
 
 ### Prerequisites
 
-- Node.js and npm
+- Node.js 22.18+ and npm
 - A Supabase account
 
 ### Installation
@@ -135,7 +139,7 @@ Use your Supabase project URL and publishable key. Never expose the service-role
 
 ### Database Setup
 
-Create a Supabase project and execute the SQL migrations located in `supabase/migrations/` in numerical order through migration 005.
+Create a Supabase project and execute the SQL migrations in `supabase/migrations/` in numerical order through migration 006. Migration 006 rotates any active four-character legacy invite suffixes. Share the refreshed codes if a trip used a legacy invitation.
 
 Enable email authentication and configure the appropriate redirect URLs.
 
@@ -145,11 +149,16 @@ Enable email authentication and configure the appropriate redirect URLs.
 
 Open the localhost URL displayed in the terminal.
 
-### Production Build
+### Local Checks
 
-`npm run lint`
+```sh
+npm run lint
+npm test
+npm run test:coverage
+npm run build
+```
 
-`npm run build`
+Tests use Node's built-in runner and require no Supabase credentials. Coverage covers the domain modules and offline queue sync logic. GitHub Actions runs the type check, tests with coverage, and production build.
 
 The production output is generated in the `dist/` directory.
 
@@ -170,9 +179,11 @@ TripSplit calculates each member's net balance using:
 - Positive balance: money to receive.
 - Negative balance: money to pay.
 
-Accepted expense shares are stored in the database to preserve historical accuracy when trip membership changes.
+The expense timestamp determines default participation. Late joiners, early leavers, and travellers in an inactive window are excluded unless a trip admin explicitly includes them. Accepted expense shares are stored to preserve the original ledger as membership changes.
 
 Equal splits distribute rounding differences deterministically, and exact splits must match the total expense amount.
+
+Smart Settlements matches debtors and creditors by net balance. Recorded payments adjust outstanding balances while keeping the original expense shares and payment history.
 
 ## Offline Usage
 
@@ -188,7 +199,7 @@ Editing synchronized receipts and recording settlements require internet connect
 
 TripSplit is configured for deployment on Vercel.
 
-1. Apply all pending Supabase migrations through 005.
+1. Apply all pending Supabase migrations through 006.
 2. Verify database permissions, RLS policies and Realtime configuration.
 3. Import the GitHub repository into Vercel.
 4. Select the Vite framework preset.

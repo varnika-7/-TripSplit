@@ -150,7 +150,7 @@ type ButtonVariant = 'primary' | 'terracotta' | 'outline' | 'ghost';
 const BUTTON_STYLES: Record<ButtonVariant, string> = {
   primary: 'bg-olive text-paper hover:bg-olive-deep border border-olive',
   terracotta:
-    'bg-terracotta text-paper hover:bg-terracotta-hover border border-terracotta',
+    'bg-terracotta-ink text-paper hover:bg-terracotta-hover border border-terracotta-ink',
   outline:
     'border border-hairline bg-paper text-olive hover:border-olive/50 hover:bg-parchment/60',
   ghost: 'text-olive hover:bg-olive/5',
@@ -166,6 +166,7 @@ export function Button({
 }) {
   return (
     <button
+      type="button"
       className={cn(
         'inline-flex items-center justify-center gap-2 rounded-sm px-4 py-2 text-sm font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50',
         BUTTON_STYLES[variant],

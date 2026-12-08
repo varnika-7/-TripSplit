@@ -65,6 +65,11 @@ export function WorkspaceShell({
   children: React.ReactNode;
 }) {
   const [copied, setCopied] = React.useState(false);
+  const main = React.useRef<HTMLElement>(null);
+  const navigate = (tab: WorkspaceTab) => {
+    onTabChange(tab);
+    main.current?.focus();
+  };
 
   const [copyError, setCopyError] = React.useState(false);
   const handleCopyCode = async () => {
@@ -80,6 +85,7 @@ export function WorkspaceShell({
 
   return (
     <div className="min-h-screen bg-parchment paper-grain pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-0">
+      <a href="#trip-content" className="sr-only z-50 rounded-sm bg-paper px-4 py-2 text-olive focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to trip content</a>
       <SessionStatusBanner
         isDemoMode={isDemoMode}
         userEmail={userEmail}
@@ -156,7 +162,7 @@ export function WorkspaceShell({
             </div>
 
             {/* Navigation */}
-            <nav className="space-y-1">
+            <nav className="space-y-1" aria-label="Trip sections">
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const active = activeTab === item.id;
@@ -165,7 +171,7 @@ export function WorkspaceShell({
                     key={item.id}
                     type="button"
                     aria-current={active ? 'page' : undefined}
-                onClick={() => onTabChange(item.id)}
+                    onClick={() => navigate(item.id)}
                     className={cn(
                       'flex w-full items-center gap-3 rounded-sm px-3 py-2.5 text-sm font-medium transition-colors',
                       active
@@ -274,7 +280,7 @@ export function WorkspaceShell({
             </div>
           </header>
 
-          <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          <main id="trip-content" ref={main} tabIndex={-1} className="mx-auto max-w-6xl scroll-mt-20 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
             {children}
           </main>
         </div>
@@ -291,9 +297,9 @@ export function WorkspaceShell({
                 key={item.id}
                 type="button"
                 aria-current={active ? 'page' : undefined}
-                onClick={() => onTabChange(item.id)}
+                onClick={() => navigate(item.id)}
                 className={cn(
-                  'flex flex-col items-center justify-center gap-1 py-2.5 text-[10px] font-medium transition-colors',
+                  'flex min-h-12 flex-col items-center justify-center gap-1 py-2.5 text-[10px] font-medium transition-colors',
                   active
                     ? 'border-t-2 border-terracotta text-terracotta-ink'
                     : 'text-muted'

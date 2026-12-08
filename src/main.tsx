@@ -1,11 +1,13 @@
-import { StrictMode } from 'react';
+import { StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
 import { App } from './App';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <Suspense fallback={<p role="status" className="p-4 text-sm text-muted">Loading TripSplit…</p>}>
+      <App />
+    </Suspense>
   </StrictMode>
 );
 

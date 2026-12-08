@@ -7,7 +7,7 @@ import type { Expense, TripMember } from '../types/trip';
 export function isMemberEligibleByDate(member: TripMember, occurredAt: string): boolean {
   const expTime = Date.parse(occurredAt);
   const joinTime = Date.parse(member.joinedAt);
-  if (!Number.isFinite(expTime) || expTime < joinTime) {
+  if (!Number.isFinite(expTime) || !Number.isFinite(joinTime) || expTime < joinTime) {
     return false;
   }
   if (member.leftAt) {
@@ -39,7 +39,7 @@ export function resolveExpenseParticipants(
   const includedIds: string[] = [];
   const excludedByWindowIds: string[] = [];
 
-  for (const memberId of expense.participantIds) {
+  for (const memberId of new Set(expense.participantIds)) {
     const member = memberById.get(memberId);
     if (!member) continue;
     if (isMemberEligibleByDate(member, expense.occurredAt) || overrides.has(memberId)) {

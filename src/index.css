@@ -13,6 +13,35 @@
   h1, h2, h3, .font-display {
     font-family: 'Fraunces', Georgia, serif;
   }
+
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid #343F2E !important;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px #FFFDF6;
+  }
+
+  input.border-hairline, select.border-hairline, textarea.border-hairline {
+    border-color: #8F806B;
+  }
+
+  :where(input, textarea)::placeholder {
+    color: #756B5C;
+    opacity: 1;
+  }
+
+  @media (max-width: 639px) {
+    input:not([type="checkbox"], [type="radio"]), select, textarea {
+      font-size: 16px !important;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
 }
 
 .tabular-nums {

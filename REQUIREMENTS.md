@@ -10,7 +10,7 @@ Source: `TripSplit-1.pdf` (GDG IIT Patna × Hack2Skill)
 
 - [x] React + Vite + TypeScript frontend
 - [x] Tailwind CSS styling with Editorial Travel Journal & Vintage Boarding Pass design system (`#F5F0E6` parchment, `#343F2E` forest olive, `#B96343` terracotta, Fraunces + DM Sans + IBM Plex Mono, responsive mobile-first layouts)
-- [/] Supabase for PostgreSQL, Authentication, RLS, and Realtime collaboration. Migrations and RPCs passed local PostgreSQL tests. Hosted Auth and Realtime require project verification.
+- [/] Supabase for PostgreSQL, Authentication, RLS, and Realtime collaboration. Migrations 001–006 and authorization checks passed local PostgreSQL smoke tests. Hosted Auth and Realtime require project verification.
 - [x] Recharts for end-of-trip analytics charts
 - [x] Leaflet + OpenStreetMap for optional interactive route map (graceful fallback if map tiles/geocoding fail)
 - [x] Vercel deployment configuration (free-tier only, zero paid API dependencies)
@@ -64,7 +64,7 @@ Source: `TripSplit-1.pdf` (GDG IIT Patna × Hack2Skill)
 
 ### 4.7 Deployment & Deliverables
 - [ ] Publicly deployed URL on Vercel with pre-filled interactive demo trip ("Rajasthan Trip") accessible to evaluators
-- [/] Complete `README.md` (overview, features, tech stack, setup steps, env vars, late-joiner & settlement logic explanation, extra features list, screenshots). Setup and feature documentation are ready. Screenshots are pending.
+- [x] Complete `README.md` (overview, features, tech stack, setup steps, env vars, late-joiner & settlement logic explanation, extra features list, screenshot).
 - [x] `.env.example` supplied with required `VITE_SUPABASE_*` variables
 
 ---
@@ -108,3 +108,4 @@ Source: `TripSplit-1.pdf` (GDG IIT Patna × Hack2Skill)
 - [x] Archive and restore completed trips with a read-only archive and preserved insights.
 - [x] Leave trips with a settled balance while preserving historical records.
 - [/] Apply migration 005 to hosted Supabase and verify owner/member controls on the deployed project.
+- [/] Apply migration 006 to hosted Supabase and verify invitation redemption and membership reactivation.

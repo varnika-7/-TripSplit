@@ -8,6 +8,7 @@ import {
 } from './services/tripService';
 import { cachedTrips, cacheTrips, clearTripCache, forgetCachedTrip, listPending } from './services/offlineStore';
 import { useOfflineExpenses } from './services/useOfflineExpenses';
+import { errorMessage, isConnectionError } from './services/syncExpenses';
 import { Button } from './components/ui/Primitives';
 import { computeExpenseSharesMinor } from './domain/splitting';
 import { SAMPLE_TRIPS } from './data/sampleTrip';
@@ -24,14 +25,15 @@ import {
   type WorkspaceTab,
 } from './components/layout/WorkspaceShell';
 import { LandingPage } from './features/landing/LandingPage';
-import { AuthScreens } from './features/auth/AuthScreens';
 import { TripManagement } from './features/trips/TripManagement';
-import { MyTripsPage } from './features/trips/MyTripsPage';
-import { OverviewTab } from './features/dashboard/OverviewTab';
-import { ItineraryTab } from './features/itinerary/ItineraryTab';
-import { ExpensesTab } from './features/expenses/ExpensesTab';
-import { MembersTab } from './features/members/MembersTab';
-import { SettlementTab } from './features/settlement/SettlementTab';
+
+const AuthScreens = React.lazy(() => import('./features/auth/AuthScreens').then(({ AuthScreens }) => ({ default: AuthScreens })));
+const MyTripsPage = React.lazy(() => import('./features/trips/MyTripsPage').then(({ MyTripsPage }) => ({ default: MyTripsPage })));
+const ExpensesTab = React.lazy(() => import('./features/expenses/ExpensesTab').then(({ ExpensesTab }) => ({ default: ExpensesTab })));
+const ItineraryTab = React.lazy(() => import('./features/itinerary/ItineraryTab').then(({ ItineraryTab }) => ({ default: ItineraryTab })));
+const MembersTab = React.lazy(() => import('./features/members/MembersTab').then(({ MembersTab }) => ({ default: MembersTab })));
+const OverviewTab = React.lazy(() => import('./features/dashboard/OverviewTab').then(({ OverviewTab }) => ({ default: OverviewTab })));
+const SettlementTab = React.lazy(() => import('./features/settlement/SettlementTab').then(({ SettlementTab }) => ({ default: SettlementTab })));
 
 const readInviteCode = () => new URLSearchParams(window.location.search).get('join')?.trim().toUpperCase() || '';
 
@@ -114,7 +116,7 @@ export function App() {
       }
     } catch (err) {
       if (sequence !== refreshSequence.current) return;
-      if (!navigator.onLine || /fetch|network|timeout|connection/i.test((err as Error).message)) {
+      if (!navigator.onLine || isConnectionError(err)) {
         const stored = await cachedTrips(userId).catch(() => []);
         if (sequence !== refreshSequence.current) return;
         if (stored.length) {
@@ -124,7 +126,7 @@ export function App() {
           return;
         }
       }
-      setError((err as Error).message);
+      setError(errorMessage(err));
     }
   }, [userId, demo]);
 
@@ -448,6 +450,7 @@ export function App() {
       {successNotice}
       {pendingNotice}
       {error && <p role="alert" className="mb-4 text-sm text-terracotta-ink">{error}</p>}
+      <React.Suspense fallback={<p role="status" className="p-4 text-sm text-muted">Loading trip section…</p>}>
       {activeTab === 'overview' && (
         <OverviewTab
           trip={activeTrip}
@@ -599,6 +602,7 @@ export function App() {
               );
               return;
             }
+            const now = new Date().toISOString();
             updateActiveTrip((t) => ({
               ...t,
               members: t.members.map((m) =>
@@ -606,10 +610,10 @@ export function App() {
                   ? {
                       ...m,
                       status: m.status === 'active' ? 'left' : 'active',
-                      leftAt:
-                        m.status === 'active'
-                          ? new Date().toISOString()
-                          : null,
+                      leftAt: m.status === 'active' ? now : null,
+                      inactiveWindows: m.leftAt
+                        ? [...(m.inactiveWindows ?? []), { leftAt: m.leftAt, returnedAt: now }]
+                        : m.inactiveWindows,
                     }
                   : m
               ),
@@ -665,6 +669,7 @@ export function App() {
           }}
         />
       )}
+      </React.Suspense>
     </WorkspaceShell>
   );
 }

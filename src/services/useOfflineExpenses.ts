@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { listPending, removePending, savePending, type PendingExpense } from './offlineStore';
 import { saveTripExpense } from './tripService';
 import { getInitialSession } from './authService';
+import { syncPendingExpenses } from './syncExpenses';
 
 export function useOfflineExpenses(userId: string | undefined, refresh: () => Promise<void>) {
   const [online, setOnline] = useState(navigator.onLine);
@@ -12,6 +13,7 @@ export function useOfflineExpenses(userId: string | undefined, refresh: () => Pr
   activeUser.current = userId;
   const running = useRef(false);
   const dirty = useRef(false);
+  const latestSync = useRef<() => Promise<void>>();
 
   const load = useCallback(async () => {
     if (!userId) return;
@@ -32,29 +34,17 @@ export function useOfflineExpenses(userId: string | undefined, refresh: () => Pr
     const upload = async () => {
       let changed = false;
       try {
-        for (const draft of await listPending(userId)) {
-          if (!navigator.onLine || activeUser.current !== userId) break;
-          if (draft.error) continue;
-          const session = await getInitialSession();
-          if (activeUser.current !== userId) break;
-          if (session?.user.id !== userId) {
-            setError('Sign in again to sync your saved receipts.');
-            break;
-          }
-          try {
-            await saveTripExpense(draft.tripId, draft.expense, userId);
-          } catch (err) {
-            if (!navigator.onLine) break;
-            const message = (err as Error).message;
-            if (/fetch|network|timeout|connection|gateway|temporar/i.test(message)) {
-              setError('Could not reach the ledger. Your pending receipts are saved.');
-              break;
-            }
-            await savePending({ ...draft, error: message });
-            continue;
-          }
-          await removePending(draft.id);
-          changed = true;
+        const result = await syncPendingExpenses(userId, await listPending(userId), {
+          isCurrent: () => navigator.onLine && activeUser.current === userId,
+          sessionUserId: async () => (await getInitialSession())?.user.id,
+          upload: (draft) => saveTripExpense(draft.tripId, draft.expense, userId),
+          save: savePending,
+          remove: removePending,
+          onUploaded: () => { changed = true; },
+        });
+        if (activeUser.current === userId) {
+          if (result === 'auth') setError('Sign in again to sync your saved receipts.');
+          if (result === 'connection') setError('Could not reach the ledger. Your pending receipts are saved.');
         }
       } finally {
         if (changed && activeUser.current === userId) await refresh();
@@ -72,8 +62,10 @@ export function useOfflineExpenses(userId: string | undefined, refresh: () => Pr
       running.current = false;
       setSyncing(false);
       await load();
+      if (dirty.current && activeUser.current !== userId) void latestSync.current?.();
     }
   }, [userId, refresh, load]);
+  latestSync.current = sync;
 
   useEffect(() => {
     const update = () => { setOnline(navigator.onLine); if (navigator.onLine) void sync(); };
